@@ -2,7 +2,7 @@
 
 Most of this package was written with the pi agent CLI.
 
-This Pi package provides the `jenkins-cli-operations` Agent Skill: profile selection, safe discovery, build confirmation, and result reporting. The executable is distributed separately as [`@stagefright5/jenkins-cli`](../../packages/jenkins-cli/README.md), with the command name `jenkins`.
+This Pi package provides the `jenkins-cli-operations` Agent Skill: profile selection, safe discovery, build execution, and result reporting. The executable is distributed separately as [`@stagefright5/jenkins-cli`](../../packages/jenkins-cli/README.md), with the command name `jenkins`.
 
 [Back to the extension workspace](../../README.md)
 
@@ -45,7 +45,7 @@ jenkins --profile staging inspect 'Folder/Job' --json
 jenkins --profile staging build 'Folder/Job' --param BRANCH=main --follow --dry-run
 ```
 
-Before any Jenkins mutation, the agent presents the profile, controller, job, parameters, mode, and known or unknown side effects, then obtains fresh explicit confirmation. Only then may it replace `--dry-run` with `--yes`. Raw `jenkins cli -- COMMAND` pass-through does not enforce mutation confirmation; the skill's safety rules still apply.
+When explicitly asked to trigger a build and the profile, job, and parameters are clear, the agent executes directly with `--yes` (optionally validating with `--dry-run` first) instead of pausing for redundant confirmation. Confirmation is reserved for ambiguous/missing details, unrequested mutations, or destructive/administrative commands. Raw `jenkins cli -- COMMAND` pass-through does not enforce mutation confirmation; the skill's safety rules still apply.
 
 ## Configuration and migration
 

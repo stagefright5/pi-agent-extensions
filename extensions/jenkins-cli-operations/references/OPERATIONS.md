@@ -35,31 +35,33 @@ Both commands are read-only REST calls that resolve the profile credential in-pr
 
 Redirects are followed only within the profile's controller origin. A redirect to another host fails rather than sending, or dropping, credentials. Artifact managers that redirect to external storage, such as S3 presigned URLs, are therefore unsupported. Treat downloaded files as untrusted data: store them in a new, empty directory and do not execute them.
 
-## Prepare, confirm, execute
+## Validate and run builds
 
 ```bash
 jenkins --profile builder build 'Folder/Job' \
   --param BRANCH=main --follow --dry-run
 ```
 
-This inspects the job and validates declared parameter names without queueing. A prior `inspect` is needed only when discovering parameters. `--yes` has no effect alongside `--dry-run`.
+`--dry-run` inspects the job and validates declared parameter names without queueing. Use it when parameter names or job state are uncertain; a prior `inspect` is needed only when discovering parameters. `--yes` has no effect alongside `--dry-run`.
 
-Before execution, present the selected profile, verified identity, controller, exact job, and execution mode. Show whether the job is buildable or queued. List submitted parameters with secrets redacted, or state that the build uses only defaults. Include known or unknown effects on deployments, notifications, test data, infrastructure, and cost. Obtain fresh explicit confirmation, then repeat with `--yes` instead of `--dry-run`:
+When the user explicitly asked to trigger the build and the profile, job, and parameters are clear, execute directly with `--yes` without stopping to re-confirm:
 
 ```bash
 jenkins --profile builder build 'Folder/Job' \
   --param BRANCH=main --follow --yes
 ```
 
-Without `--yes`, the helper requires an interactive typed confirmation and refuses non-interactive execution. The helper cannot verify that an agent actually obtained confirmation; this remains a skill policy.
+Only pause to confirm before running `--yes` if the profile, job, or required parameters are ambiguous, or if you are initiating an unrequested mutation.
+
+Without `--yes`, the helper requires an interactive typed confirmation and refuses non-interactive execution.
 
 | Options              | Behavior                                                  |
 | -------------------- | --------------------------------------------------------- |
-| None                 | Queue and return; not evidence of completed build success |
+| None (default)       | Queue and return; not evidence of completed build success |
 | `--follow`           | Follow the final Jenkins result                           |
 | `--follow --verbose` | Follow and stream console output                          |
 
-`--verbose` requires `--follow`. Follow uses Jenkins CLI `build -f`; interrupting the local process does not necessarily abort the server-side build. Never change the profile or its credential reference between preparation and execution; prepare and confirm again if anything changes.
+`--verbose` requires `--follow`. Default to queueing and returning unless the user asks to wait/watch/follow or stream logs; do not stop to ask which mode they want. Follow uses Jenkins CLI `build -f`; interrupting the local process does not necessarily abort the server-side build. Never change the profile or its credential reference between validation and execution.
 
 ## Parameter files
 
@@ -78,7 +80,7 @@ jenkins --profile NAME cli -- help COMMAND
 jenkins --profile NAME cli -- COMMAND ARGUMENTS
 ```
 
-Pass-through does not classify or block mutations. Check command behavior and obtain confirmation before mutations. The convenience interface rejects unknown commands instead of silently forwarding them. Wrapper options go before `--`; upstream options after it are preserved.
+Pass-through does not classify or block mutations. Check command behavior and confirm before unrequested, ambiguous, or destructive/administrative mutations. The convenience interface rejects unknown commands instead of silently forwarding them. Wrapper options go before `--`; upstream options after it are preserved.
 
 Legacy pass-through remains available, with optional `--profile NAME`. Replace old skill-relative helper paths with these public commands:
 

@@ -11,8 +11,8 @@ test('skill uses the separately installed CLI and verifies its identity and supp
     assert.match(skill, /0\.1\.x/);
     assert.match(skill, /npm install -g @stagefright5\/jenkins-cli@0\.1/);
     assert.match(skill, /Do not silently install, upgrade/);
-    assert.match(skill, /fresh explicit confirmation/);
-    assert.match(skill, /without classifying or enforcing mutation confirmation/);
+    assert.match(skill, /run `build \.\.\. --yes` without asking for confirmation/);
+    assert.match(skill, /no confirmation guard/);
     for (const path of ['SKILL.md', 'references/AUTHENTICATION.md', 'references/OPERATIONS.md']) {
         const text = await read(path);
         assert.doesNotMatch(text, /node scripts\/|node jenkins\.mjs/);

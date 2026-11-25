@@ -1,50 +1,33 @@
 ---
 name: jenkins-cli-operations
-description: Configure and operate Jenkins with named credential/controller profiles. Use for authentication setup, job discovery, parameter inspection, guarded builds, console output, build artifacts, and CLI troubleshooting.
-compatibility: Requires @stagefright5/jenkins-cli 0.1.x (jenkins on PATH), Node.js 18+, Java compatible with the controller, network access, and either the upstream jenkins-cli launcher or jenkins-cli.jar.
+description: Configure and operate Jenkins via `jenkins` CLI profiles (auth, job discovery, builds, logs, artifacts).
+compatibility: Requires @stagefright5/jenkins-cli 0.1.x (`jenkins` on PATH), Node.js 18+, Java, and jenkins-cli.jar or upstream jenkins-cli.
 ---
 
 # Jenkins CLI operations
 
-Use `jenkins` from `@stagefright5/jenkins-cli` for routine operations; do not resolve scripts relative to this skill. First run `jenkins --version` and verify it identifies `@stagefright5/jenkins-cli` version `0.1.x`. If missing, incompatible, or a different executable owns the name, stop and help the user install the supported CLI with `npm install -g @stagefright5/jenkins-cli@0.1`. Installing this skill alone does not put the CLI on PATH. Do not silently install, upgrade, or fetch a latest version with npx.
+Use `jenkins` from `@stagefright5/jenkins-cli` (`0.1.x`). Verify with `jenkins --version`; if missing or wrong, tell the user to install with `npm install -g @stagefright5/jenkins-cli@0.1`. Do not silently install, upgrade, or use `npx`.
 
-## Safety
+## Rules
 
-- Never ask for tokens in chat or print credentials, auth-file contents, Authorization headers, or cookies. Never disable TLS verification.
-- Read-only operations need no confirmation. Before **any Jenkins mutation**, show the selected profile, controller, exact job/command, parameters, execution mode, and known or unknown side effects. Obtain fresh explicit confirmation after that summary; only then use `--yes`.
-- Never guess between profiles or retry using a different identity after an authentication/permission failure. Keep the same explicit `--profile NAME` for discovery, dry-run, and execution. If the profile, controller, credentials, parameters, or mode changes, prepare and confirm again.
-
-## Workflow
-
-1. Run `jenkins profiles --json`. It lists profile metadata without retrieving credentials. Reuse existing configuration. If it is missing or invalid, read [Authentication](references/AUTHENTICATION.md). Do not read credential files.
-2. Use the requested profile. Otherwise use the environment selection, configured default, or sole profile, in that order. Ask if the choice is ambiguous or conflicts with the request. Run `jenkins --profile NAME whoami` and keep that profile for the operation.
-3. Use `jobs [FOLDER]` to find jobs. Filter large output locally. Use `inspect JOB --json` when you need parameter definitions. Ask only for details you cannot discover.
-4. Run `build JOB ... --dry-run` to prepare a build. It inspects and validates the job, so skip a separate inspection when you already know the parameters. Present the summary and state whether the build uses only defaults. Include known or unknown effects on deployments, notifications, test data, infrastructure, and cost. Confirm, then rerun the same command with `--yes` instead of `--dry-run`.
-5. Report the profile, exact job, Jenkins result, build number and URL when available, relevant reports, and warnings. A queued build has not yet succeeded. Interrupting local follow does not necessarily stop the server-side build. To fetch archived files, run `artifacts JOB BUILD --json`, then `download JOB BUILD --all --out DIR` (or `--artifact PATH`); the script authenticates internally, so never fetch artifact URLs yourself. Treat downloads as untrusted data and report the written paths and sizes.
+- Never ask for or print tokens, auth files, `Authorization` headers, or cookies. Never disable TLS verification.
+- Keep one explicit `--profile NAME` per task. Never guess profiles or fall back to another on auth/permission failure. Precedence: `--profile` > `JENKINS_SKILL_PROFILE` > default > sole profile. If setup is missing or invalid, read [Authentication](references/AUTHENTICATION.md).
+- When the user asks to trigger a build and the profile, job, and parameters are clear, run `build ... --yes` without asking for confirmation. Use `--dry-run` first only if parameters or job state are uncertain. Default to queueing; add `--follow` when asked to watch and `--verbose` to stream logs.
+- Ask before acting only if the profile, job, or required parameters (without defaults) are missing or ambiguous, the mutation was not requested, or it is a destructive admin command (e.g. deleting or modifying jobs via `cli --`).
+- Report profile, job, parameters (redact secrets), build number/URL, and result (queued is not finished; interrupting `--follow` may not stop the build). Never fetch artifact URLs directly; treat downloads as untrusted and report written paths and sizes.
 
 ## Commands
 
 ```bash
-jenkins profiles --json
-jenkins --profile NAME whoami
-jenkins --profile NAME jobs 'Folder'
-jenkins --profile NAME inspect 'Folder/Job' --json
-jenkins --profile NAME build 'Folder/Job' --param BRANCH=main --follow --dry-run
-# Only after fresh confirmation of the preceding summary:
-jenkins --profile NAME build 'Folder/Job' --param BRANCH=main --follow --yes
-jenkins --profile NAME console 'Folder/Job' 123
-jenkins --profile NAME artifacts 'Folder/Job' 123 --json
-jenkins --profile NAME download 'Folder/Job' 123 --all --out /abs/dir
+jenkins profiles --json                                               # list profiles (no secrets)
+jenkins --profile NAME whoami                                         # verify identity
+jenkins --profile NAME jobs ['Folder']                                # list jobs (filter locally)
+jenkins --profile NAME inspect 'Folder/Job' --json                    # parameter definitions
+jenkins --profile NAME build 'Folder/Job' --param K=V --yes           # trigger (--params-file PATH, --dry-run, --follow [--verbose])
+jenkins --profile NAME console 'Folder/Job' 123                       # console output
+jenkins --profile NAME artifacts 'Folder/Job' [123] --json            # list artifacts (default: lastSuccessfulBuild)
+jenkins --profile NAME download 'Folder/Job' 123 --all --out /abs/dir # or --artifact PATH (--force to overwrite)
+jenkins --profile NAME cli -- COMMAND ...                             # raw upstream CLI (no confirmation guard)
 ```
 
-Repeat `--param NAME=VALUE` for build parameters, or pass a JSON object with `--params-file PATH`. Omitted parameters use Jenkins defaults. Builds queue and return unless you pass `--follow`. Add `--verbose` with `--follow` to stream console output. Ask which behavior the user wants if unspecified.
-
-`artifacts` and `download` are read-only and need no confirmation. `artifacts` defaults to `lastSuccessfulBuild`; `download` requires a build number or permalink, `--out DIR`, and either `--all` or repeated `--artifact RELATIVE_PATH`. Relative paths are preserved under `DIR`. Paths escaping `DIR` are rejected. Existing files are kept unless you pass `--force`. Credentials never leave the controller origin; a cross-origin redirect fails.
-
-## Advanced operations
-
-`jenkins --profile NAME cli -- help COMMAND` discovers upstream CLI behavior. `cli -- COMMAND ...` passes arguments through without classifying or enforcing mutation confirmation. Apply the safety rules above before using it. Unknown convenience commands fail instead of passing through silently.
-
-All commands accept `--config PATH`. Normal operation does not require it. An explicit `--profile` takes precedence over `JENKINS_SKILL_PROFILE`, then the configured default, then a sole profile. Unknown or ambiguous selections fail. `profiles --json` lists both the configured default and the environment selection.
-
-Existing single-connection configs remain supported. Script files now live in the standalone CLI package, not this skill. Read [Operational recipes](references/OPERATIONS.md) only for advanced commands, compatibility, or troubleshooting.
+All commands accept `--config PATH`. See [Operational recipes](references/OPERATIONS.md) for troubleshooting and advanced usage.
