@@ -1,8 +1,8 @@
-# Reactive forms
+# Reactive Forms
 
-Reactive forms define controls in TypeScript, expose changes through observables, and provide synchronous access to form values.
+Reactive forms provide a model-driven approach to handling form inputs. They are built around observable streams and provide synchronous access to the data model, making them more scalable and testable than template-driven forms.
 
-## Core classes
+## Core Classes
 
 Reactive forms are built using these fundamental classes from `@angular/forms`:
 
@@ -44,7 +44,7 @@ export class ProfileEditor {
 }
 ```
 
-## Template binding
+## Template Binding
 
 Use directives to bind the model to the view:
 
@@ -72,7 +72,7 @@ Use directives to bind the model to the view:
 </form>
 ```
 
-## Accessing controls
+## Accessing Controls
 
 Use `.controls` for easy access to controls.
 
@@ -82,7 +82,7 @@ addAlias() {
 }
 ```
 
-## Updating values
+## Updating Values
 
 - `patchValue()`: Updates only the specified properties. Fails silently on structural mismatches.
 - `setValue()`: Replaces the entire model. Strictly enforces the form structure.
@@ -96,7 +96,7 @@ updateProfile() {
 }
 ```
 
-## Unified change events
+## Unified Change Events
 
 Modern Angular (v18+) provides a single `events` observable on all controls to track value, status, pristine, touched, reset, and submit events.
 
@@ -110,7 +110,7 @@ this.profileForm.events.subscribe((event) => {
 });
 ```
 
-## Manual state management
+## Manual State Management
 
 - `markAsTouched()` / `markAllAsTouched()`: Useful for showing validation errors on submit.
 - `markAsDirty()` / `markAsPristine()`: Tracks if the value has been modified.

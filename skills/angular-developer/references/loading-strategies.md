@@ -1,8 +1,8 @@
-# Route loading strategies
+# Route Loading Strategies
 
 Angular supports two main strategies for loading routes and components to balance initial load time and navigation responsiveness.
 
-## Eager loading
+## Eager Loading
 
 Components are bundled into the initial JavaScript payload and are available immediately.
 
@@ -10,24 +10,25 @@ Components are bundled into the initial JavaScript payload and are available imm
 { path: 'home', component: Home }
 ```
 
-Navigation needs no additional component download, but the initial bundle is larger.
+- **Pros**: Seamless transitions.
+- **Cons**: Increases initial bundle size.
 
 ## Lazy Loading
 
 Components or routes are loaded only when the user navigates to them. This creates separate JavaScript "chunks".
 
-### Lazy loading components
+### Lazy Loading Components
 
 Use `loadComponent` to fetch the component on demand.
 
 ```ts
 {
   path: 'admin',
-  loadComponent: () => import('./admin/admin.component').then(m => m.AdminComponent)`,
+  loadComponent: () => import('./admin').then(m => m.Admin),
 }
 ```
 
-### Lazy loading child routes
+### Lazy Loading Child Routes
 
 Use `loadChildren` to fetch a set of routes.
 
@@ -38,7 +39,9 @@ Use `loadChildren` to fetch a set of routes.
 }
 ```
 
-## Injection context and lazy loading
+Return the `import()` promise directly only when the loaded file uses a `default` export.
+
+## Injection Context and Lazy Loading
 
 Loader functions run within the **injection context** of the current route. This allows you to call `inject()` to make context-aware loading decisions.
 

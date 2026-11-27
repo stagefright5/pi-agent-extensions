@@ -1,15 +1,15 @@
-# Route guards
+# Route Guards
 
 Route guards control whether a user can navigate to or leave a route.
 
-## Types of guards
+## Types of Guards
 
 - **`CanActivate`**: Can the user access this route? (e.g., Auth check).
 - **`CanActivateChild`**: Can the user access children of this route?
 - **`CanDeactivate`**: Can the user leave this route? (e.g., Unsaved changes).
 - **`CanMatch`**: Should this route even be considered for matching? (e.g., Feature flags). If it returns `false`, the router continues checking other routes.
 
-## Creating a guard
+## Creating a Guard
 
 Guards are typically functional since Angular 15.
 
@@ -27,9 +27,9 @@ export const authGuard: CanActivateFn = (route, state) => {
 };
 ```
 
-## Applying guards
+## Applying Guards
 
-Add them to the route configuration as an array. They execute in order.
+Add them to the route configuration as an array. Asynchronous guards (returning a `Promise` or `Observable`) in the same array start together and run concurrently; the router does not wait for one to finish before starting the next. Array order only sets priority: if any guard does not return `true`, the result of the first such guard in the array is used. Do not make a guard depend on work done by an earlier guard in the same array (for example, loading the current user); share that work through a service or combine the checks into one guard.
 
 ```ts
 {
@@ -41,12 +41,12 @@ Add them to the route configuration as an array. They execute in order.
 }
 ```
 
-## Return values
+## Return Values
 
 - `boolean`: `true` to allow, `false` to block.
 - `UrlTree` or `RedirectCommand`: Redirect to a different route.
 - `Observable` or `Promise`: Resolves to the above types.
 
-## Security note
+## Security Note
 
 **Client-side guards are NOT a substitute for server-side security.** Always verify permissions on the server.

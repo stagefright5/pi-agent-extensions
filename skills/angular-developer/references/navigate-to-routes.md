@@ -1,8 +1,8 @@
-# Navigate to routes
+# Navigate to Routes
 
 Angular provides both declarative and programmatic ways to navigate between routes.
 
-## Declarative navigation (`RouterLink`)
+## Declarative Navigation (`RouterLink`)
 
 Use the `RouterLink` directive on anchor elements.
 
@@ -26,7 +26,7 @@ export class Nav {
 - **Absolute Paths**: Start with `/` (e.g., `/settings`).
 - **Relative Paths**: No leading `/`. Use `../` to go up a level.
 
-## Programmatic navigation (`Router`)
+## Programmatic Navigation (`Router`)
 
 Inject the `Router` service to navigate via TypeScript code.
 
@@ -62,7 +62,7 @@ this.router.navigateByUrl("/products/123?view=details");
 this.router.navigateByUrl("/login", { replaceUrl: true });
 ```
 
-## URL parameters
+## URL Parameters
 
 - **Route Params**: Part of the path (e.g., `/user/123`).
 - **Query Params**: After the `?` (e.g., `/search?q=query`).

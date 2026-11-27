@@ -1,8 +1,8 @@
-# Angular CLI guide for agents
+# Angular CLI Guide for Agents
 
 The Angular CLI (`ng`) is the primary tool for managing an Angular workspace. Always prefer CLI commands over manual file creation or generic `npm` commands when modifying project structure or adding Angular-specific dependencies.
 
-## 1. Managing dependencies
+## 1. Managing Dependencies
 
 **ALWAYS use `ng add` for Angular libraries** instead of `npm install`. `ng add` installs the package AND runs initialization schematics (e.g., configuring `angular.json`, updating root providers).
 
@@ -15,12 +15,12 @@ ng add @angular/fire
 To update the application and its dependencies (which automatically runs code migrations):
 
 ```bash
-ng update @angular/core@<latest or specific version> @angular/cli<latest or specific version>
+ng update @angular/core@<latest or specific version> @angular/cli@<latest or specific version>
 ```
 
-## 2. Generating code (`ng generate` or `ng g`)
+## 2. Generating Code (`ng generate` or `ng g`)
 
-Use the CLI to generate code and update the required configuration files.
+Always use the CLI to generate code to ensure it adheres to Angular standards and updates necessary configuration files automatically.
 
 | Target       | Command               | Notes                                                                                          |
 | :----------- | :-------------------- | :--------------------------------------------------------------------------------------------- |
@@ -33,7 +33,7 @@ Use the CLI to generate code and update the required configuration files.
 
 _Note: There is no command to generate a single route definition. Generate a component, then manually add it to the `Routes` array in `app.routes.ts`._
 
-## 3. Development server & proxying
+## 3. Development Server & Proxying
 
 Start the local development server with hot-module replacement (HMR):
 
@@ -41,7 +41,7 @@ Start the local development server with hot-module replacement (HMR):
 ng serve
 ```
 
-### Backend API proxying
+### Backend API Proxying
 
 To proxy API requests during development (e.g., rerouting `/api` to a local Node server):
 
@@ -59,7 +59,7 @@ To proxy API requests during development (e.g., rerouting `/api` to a local Node
    }
    ```
 
-## 4. Building the application
+## 4. Building the Application
 
 Compile the application into an output directory (default: `dist/<project-name>/browser`). Modern Angular uses the `@angular/build:application` builder (esbuild-based).
 

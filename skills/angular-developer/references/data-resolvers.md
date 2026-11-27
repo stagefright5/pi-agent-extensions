@@ -1,8 +1,8 @@
-# Data resolvers
+# Data Resolvers
 
-Data resolvers fetch data before a route activates, so components have it when they render.
+Data resolvers fetch data before a route activates, ensuring components have the necessary data upon rendering.
 
-## Creating a resolver
+## Creating a Resolver
 
 Implement the `ResolveFn` type.
 
@@ -14,7 +14,7 @@ export const userResolver: ResolveFn<User> = (route, state) => {
 };
 ```
 
-## Configuring the route
+## Configuring the Route
 
 Add the resolver under the `resolve` key.
 
@@ -28,17 +28,17 @@ Add the resolver under the `resolve` key.
 }
 ```
 
-## Accessing resolved data
+## Accessing Resolved Data
 
-### 1. Via `ActivatedRoute` (traditional)
+### 1. Via `ActivatedRoute` (Traditional)
 
 ```ts
 private readonly route = inject(ActivatedRoute);
-protected readonly data = toSignal(this.route.data);
+protected readonly data = toSignal(this.route.data, {requireSync: true});
 protected readonly user = computed(() => this.data().user);
 ```
 
-### 2. Via component inputs (modern)
+### 2. Via Component Inputs (Modern)
 
 Enable `withComponentInputBinding()` in `provideRouter` to pass resolved data directly to `@Input` or `input()`.
 
@@ -50,7 +50,7 @@ provideRouter(routes, withComponentInputBinding());
 user = input.required<User>();
 ```
 
-## Error handling
+## Error Handling
 
 Navigation is blocked if a resolver fails.
 
@@ -61,7 +61,7 @@ Navigation is blocked if a resolver fails.
 return userService.get(id).pipe(catchError(() => of(new RedirectCommand(router.parseUrl("/error")))));
 ```
 
-## Best practices
+## Best Practices
 
-- Fetch only data needed to render the route.
-- Show a loading bar using router events. The old page remains visible until the resolver finishes.
+- **Keep it lightweight**: Fetch only critical data.
+- **Provide feedback**: Listen to router events to show a global loading bar during navigation, as the UI stays on the old page until the resolver finishes.

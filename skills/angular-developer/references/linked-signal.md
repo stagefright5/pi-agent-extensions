@@ -1,10 +1,10 @@
-# Dependent state with `linkedSignal`
+# Dependent State with `linkedSignal`
 
-`linkedSignal` creates writable state with a default derived from an input or another signal. Users can override that value.
+The `linkedSignal` function lets you create writable state that is intrinsically linked to some other state. It is perfect for state that needs a default value derived from an input or another signal, but can still be independently modified by the user.
 
 If the source state changes, the `linkedSignal` resets to a new computed value.
 
-## Basic usage
+## Basic Usage
 
 When you only need to recompute based on a source, pass a computation function. `linkedSignal` works like `computed`, but the resulting signal is writable (you can call `.set()` or `.update()` on it).
 
@@ -26,7 +26,7 @@ export class ShippingMethodPicker {
 }
 ```
 
-## Advanced usage: accounting for previous state
+## Advanced Usage: Accounting for Previous State
 
 Sometimes, when the source state changes, you want to preserve the user's manual selection if it is still valid. To do this, use the object syntax providing `source` and `computation`.
 
@@ -50,6 +50,20 @@ export class ShippingMethodPicker {
     }
   });
 }
+```
+
+## Customizing the `set` Operation
+
+By default, calling `.set()` on a `linkedSignal` updates its internal value directly. To write back to the source of truth instead, pass a `set` function in the options. It receives the new value plus a `rawSet` function that applies the default behavior directly (useful to skip the computation when it is expensive and you already know the result).
+
+```ts
+const tempC = signal(0);
+// tempF.set() writes back to tempC instead of only updating tempF
+const tempF = linkedSignal(() => (tempC() * 9) / 5 + 32, {
+  set: (valF) => tempC.set(((valF - 32) * 5) / 9),
+});
+
+tempF.set(212); // tempC() is now 100, tempF() re-derives to 212
 ```
 
 ### When to use `linkedSignal` vs `computed` vs `effect`

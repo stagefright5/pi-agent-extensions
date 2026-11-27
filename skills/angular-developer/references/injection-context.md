@@ -1,8 +1,8 @@
-# Injection context
+# Injection Context
 
 The `inject()` function can only be used when code is executing within an **injection context**.
 
-## Where is an injection context available?
+## Where is an Injection Context Available?
 
 An injection context is automatically available in:
 

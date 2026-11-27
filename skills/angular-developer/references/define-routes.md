@@ -1,8 +1,8 @@
-# Define routes
+# Define Routes
 
 Routes are objects that define which component should render for a specific URL path.
 
-## Basic configuration
+## Basic Configuration
 
 Define routes in a `Routes` array and provide them using `provideRouter` in your `appConfig`.
 
@@ -19,13 +19,13 @@ export const appConfig: ApplicationConfig = {
 };
 ```
 
-## URL paths
+## URL Paths
 
 - **Static**: Matches an exact string (e.g., `'admin'`).
 - **Route Parameters**: Dynamic segments prefixed with a colon (e.g., `'user/:id'`).
 - **Wildcard**: Matches any URL using `**`. Useful for "Not Found" pages. **Always place at the end of the array.**
 
-## Matching strategy
+## Matching Strategy
 
 Angular uses a **first-match wins** strategy. Specific routes must come before less specific ones.
 
@@ -38,7 +38,25 @@ Use `redirectTo` to point one path to another.
 { path: 'blog', component: Blog },
 ```
 
-## Page titles
+### Conditional Redirects
+
+Pass a function to `redirectTo` to apply logic when redirecting.
+
+```ts
+{
+  path: 'restaurant/:location/menu',
+  redirectTo: ({ params }) => {
+    const base = `/restaurant/${params['location']}/menu`;
+    const hour = new Date().getHours();
+
+    if (hour < 11) return `${base}/breakfast`;
+    if (hour < 17) return `${base}/lunch`;
+    return `${base}/dinner`;
+  },
+},
+```
+
+## Page Titles
 
 Associate titles with routes for accessibility. Titles can be static or dynamic (via `ResolveFn` or a custom `TitleStrategy`).
 
@@ -46,12 +64,12 @@ Associate titles with routes for accessibility. Titles can be static or dynamic 
 { path: 'home', component: Home, title: 'Home Page' }
 ```
 
-## Route data and providers
+## Route Data and Providers
 
 - **Static Data**: Attach metadata using the `data` property.
 - **Route Providers**: Scope dependencies to a specific route and its children using the `providers` array.
 
-## Nested (child) routes
+## Nested (Child) Routes
 
 Define sub-views using the `children` property. Parent components must include a `<router-outlet />`.
 

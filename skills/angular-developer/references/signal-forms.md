@@ -1,8 +1,8 @@
-# Signal forms
+# Signal Forms
 
-Use Signal Forms for new Angular v21+ forms. They derive form state from a signal model.
+Signal Forms are the recommended approach for handling forms in modern Angular applications (v21+). They provide a reactive, type-safe, and model-driven way to manage form state using Angular Signals.
 
-Use the Signal Forms API for all forms covered by this guide. Do not use `null` as a field value or type.
+**CRITICAL**: You MUST use Angular's new Signal Forms API for all form-related functionality. Do NOT use null as a value or type of any fields.
 
 ## Imports
 
@@ -31,7 +31,7 @@ import {
 } from "@angular/forms/signals";
 ```
 
-## Creating a form
+## Creating a Form
 
 Use the `form()` function with a Signal model. The structure of the form is derived directly from the model.
 
@@ -89,8 +89,6 @@ userForm = form(this.userModel, (schemaPath) => {
       return valueOf(schemaPath.age) > 10;
     },
   });
-  // when is only available for required
-  // Do NOT do this: pattern(p.name, /xxx/, {when /* ERROR */)
 
   // Email
   email(schemaPath.email, { message: "Invalid email" });
@@ -103,16 +101,20 @@ userForm = form(this.userModel, (schemaPath) => {
   minLength(schemaPath.password, 8);
   maxLength(schemaPath.description, 500);
 
-  // Pattern (Regex)
-  pattern(schemaPath.zipCode, /^\d{5}$/);
+  // Pattern (Regex), applied only when the condition holds
+  pattern(schemaPath.zipCode, /^\d{5}$/, {
+    when({ valueOf }) {
+      return valueOf(schemaPath.country) === "US";
+    },
+  });
 });
 ```
 
-## Accessing field state
+## FieldState vs FormField: The Parental Requirement
 
-`FormField` provides the structure; `FieldState` provides the data and signals.
+It's important to understand the difference between **FormField** (the structure) and **FieldState** (the actual data/signals).
 
-Call a field as a function to access state signals such as `valid`, `touched`, `dirty`, and `hidden`.
+**RULE**: You must **CALL** a field as a function to access its state signals (valid, touched, dirty, hidden, etc.).
 
 ```ts
 // f is a FormField (structural)
@@ -136,7 +138,7 @@ Similarly in a template:
 @if (bookingForm.hotelDetails().hidden()) { ... }
 ```
 
-## Disabled / readonly / hidden
+## Disabled / Readonly / Hidden
 
 Control field status using rules in the schema.
 
@@ -166,8 +168,7 @@ import { FormField } from "@angular/forms/signals";
 All props on state, such as `disabled`, `hidden`, `readonly` and `name` are bound automatically.
 Do _NOT_ bind the `name` field.
 
-### Attributes managed by `[formField]`
-
+**CRITICAL: FORBIDDEN ATTRIBUTES**
 When using `[formField]`, you MUST NOT set the following attributes in the template (either static or bound):
 
 - `min`, `max` (Use validators in the schema instead)
@@ -175,7 +176,7 @@ When using `[formField]`, you MUST NOT set the following attributes in the templ
 - `[attr.min]`, `[attr.max]`
 - `[disabled]`, `[readonly]` (Already handled by `[formField]`)
 
-Static `value` is required on `<input type="radio">` and `<input type="checkbox">`. It identifies the option, not the bound field value.
+**Exception**: Static `value` on `<input type="radio">` and `<input type="checkbox">` is **allowed and required** — it identifies which option the input represents, not the bound field value.
 
 ```html
 <!-- CORRECT: value on radio specifies which option this button represents -->
@@ -203,12 +204,12 @@ Do NOT do this: `<input min="1" [formField]>` or `<input [value]="val" [formFiel
 <input [formField]="userForm.name" />
 ```
 
-## Reactive forms
+## Reactive Forms
 
 **Do NOT import** `FormControl`, `FormGroup`, `FormArray`, or `FormBuilder` from `@angular/forms`. Signal Forms replace these concepts entirely.
 Signal forms does NOT have a builder.
 
-## Accessing state
+## Accessing State
 
 Each field in the form is a function that returns its state.
 
@@ -223,6 +224,7 @@ const value = this.userForm().value();
 const isValid = this.userForm().valid();
 const isInvalid = this.userForm().invalid();
 const errors = this.userForm().errors(); // Array of errors
+const error = this.userForm().getError("..."); // Single error, by error `kind`
 const isPending = this.userForm().pending(); // Async validation pending
 
 // Interaction State (Signals)
@@ -234,6 +236,8 @@ const isDisabled = this.userForm().disabled();
 const isHidden = this.userForm().hidden();
 const isReadonly = this.userForm().readonly();
 ```
+
+IMPORTANT!: Make sure to call the field to get it state.
 
 ```ts
 form().invalid()
@@ -255,7 +259,7 @@ form.client.addresses.length  // No "()"
 
 Use the `submit()` function. It automatically marks all fields as touched before running the action.
 
-The `submit()` callback must be `async` and return a Promise.
+**CRITICAL**: The callback to `submit()` MUST be `async` and MUST return a Promise.
 
 ```ts
 import { submit } from '@angular/forms/signals';
@@ -277,7 +281,7 @@ onSubmit() {
 }
 ```
 
-## Handling errors
+## Handling Errors
 
 `field().errors()` returns the errors array of ValidationError:
 
@@ -288,12 +292,14 @@ interface ValidationError {
 }
 ```
 
+`field().getError('...')` returns a single ValidationError by its `kind`.
+
 Do _NOT_ return null from validators.
 When there are no errors, return undefined
 
 ### Context
 
-Callbacks for `validate()`, `disabled()`, and `applyWhen` receive this context object:
+Functions passed to rules like `validate()`, `disabled()`, `applyWhen` take a context object. It is **CRITICAL** to understand its structure:
 
 ```ts
 validate(
@@ -316,7 +322,7 @@ validate(
 );
 ```
 
-### Paths are not signals
+### IMPORTANT: Paths are NOT Signals
 
 Inside the `form()` callback, `schemaPath` and its children (e.g., `schemaPath.user.name`) are **NOT** signals and are **NOT** callable.
 
@@ -331,10 +337,10 @@ applyWhen(p.ssn, ({ stateOf }) => stateOf(p.ssn).touched(), (ssnField) => { ... 
 applyWhen(p.ssn, ({ valueOf }) => valueOf(p.ssn) !== '', (ssnField) => { ... });
 ```
 
-### Multiple items
+### Multiple Items
 
 - Use `applyEach` for applying rules per item.
-- The `applyEach` callback takes one argument, the item path:
+- **CRITICAL**: `applyEach` callback takes ONLY ONE argument (the item path), NOT two:
 
 ```ts
 // CORRECT - single argument
@@ -353,9 +359,9 @@ applyEach(s.items, (item, index) => {
 - To remove an item from an array, just remove appropriate item from the array in the data.
 - **`select` binding**: You CAN bind to `<select [formField]="form.country">`. Ensure options have `value` attributes.
 
-### Nested @for loops
+### Nested @for Loops
 
-Angular has no `$parent`. Store the outer index in a variable for nested loops:
+**CRITICAL**: Angular does NOT have `$parent`. In nested loops, store outer index in a variable:
 
 ```html
 <!-- WRONG - $parent does not exist -->
@@ -370,7 +376,7 @@ Angular has no `$parent`. Store the outer index in a variable for nested loops:
 } }
 ```
 
-### Disabling form button
+### Disabling Form Button
 
 ```html
 <button [disabled]="form().invalid() || form().pending()" />
@@ -382,12 +388,14 @@ Do NOT use `[disabled]` on an input. `[formField]` will do this.
 Do NOT use `[readonly]` on an input. `[formField]` will do this.
 If you need to disable or readonly a field, use `disabled()` or `readonly()` rules in the schema.
 
-### Async validation
+### Async Validation
 
 Do not use `validate()` for async, instead use `validateAsync()`:
 
-1. `params` must be a function that returns the value to validate.
-2. `onError` is required.
+**CRITICAL**:
+
+1. The `params` option MUST be a function that returns the value to validate.
+2. The `onError` handler is **REQUIRED** - it is NOT optional!
 
 ```ts
 import { resource } from "@angular/core";
@@ -435,9 +443,9 @@ validateAsync(s.username, {
 });
 ```
 
-### Using resource
+### Using Resource
 
-In `resource()`, use `params` for the input signal.
+**CRITICAL**: In Angular's `resource()`, use `params` for the input signal.
 
 ```ts
 // CORRECT
@@ -468,45 +476,37 @@ userForm = form(this.userModel, (s) => {
 });
 ```
 
-### Conditional validation
+### Conditional Validation
 
 ```ts
-form(
-  data,
-  (path) => {
-    applyWhen(
-      name,
-      ({ value }) => value() !== "admin",
-      (namePath) => {
-        validate(namePath.last /* ... */);
-        disable(namePath.last /* ... */);
-      },
-    );
-  },
-  { injector: TestBed.inject(Injector) },
-);
+form(this.model, (path) => {
+  applyWhen(
+    path.name,
+    ({ value }) => value().first !== "admin",
+    (namePath) => {
+      required(namePath.last);
+      disabled(namePath.last, { when: ({ valueOf }) => valueOf(path.locked) });
+    },
+  );
+});
 ```
 
 `applyWhen` passes the path mapped to the first argument.
 If you need parent field, just pass it to `applyWhen`:
 
 ```ts
-form(
-  data,
-  (path) => {
-    applyWhen(
-      cat,
-      ({ value }) => value().name !== "admin",
-      (catPath) => {
-        require(cat.catPath /* ... */);
-      },
-    );
-  },
-  { injector: TestBed.inject(Injector) },
-);
+form(this.model, (path) => {
+  applyWhen(
+    path.cat,
+    ({ value }) => value().name !== "admin",
+    (catPath) => {
+      required(catPath.age);
+    },
+  );
+});
 ```
 
-## Common mistakes
+## Common Pitfalls (DO NOT DO THESE)
 
 | Error Scenario         | WRONG (Common Mistake)                        | RIGHT (Correct Way)                                                              |
 | :--------------------- | :-------------------------------------------- | :------------------------------------------------------------------------------- |
@@ -519,11 +519,10 @@ form(
 | **Calling Paths**      | `applyWhen(p.foo, () => p.foo() === 'x')`     | `applyWhen(p.foo, ({ valueOf }) => valueOf(p.foo) === 'x')`                      |
 | **applyWhen args**     | `applyWhen(condition, () => {...})`           | `applyWhen(path, condition, schemaFn)` - needs 3 args                            |
 | **Array length**       | `form.items().length`                         | `form.items.length` (structural)                                                 |
-| **Multi-select array** | `<select [formField]="form.tags">` (string[]) | Use checkboxes for array fields                                                  |
+| **Multi-select array** | `<select multiple [formField]="form.labels">` | `<select multiple>` is unsupported. Use one boolean field + checkbox per option  |
 | **readonly attribute** | `<input readonly [formField]>`                | Use `readonly()` rule in schema                                                  |
 | **min/max attributes** | `<input min="1" max="10">`                    | Use `min()` and `max()` rules in schema                                          |
 | **value binding**      | `<input [value]="val">`                       | Do NOT use `[value]` with `[formField]` (static `value` on radio/checkbox is OK) |
-| **when option**        | `pattern(p.x, /.../, {when: ...})`            | `when` only works with `required()`                                              |
 | **Submit callback**    | `submit(form, () => { ... })`                 | `submit(form, async () => { ... })`                                              |
 | **Async params**       | `params: s.field`                             | `params: ({ value }) => value()`                                                 |
 | **Async onError**      | Omitting `onError`                            | `onError` is REQUIRED in `validateAsync`                                         |
@@ -533,9 +532,9 @@ form(
 | **FormState import**   | `import { FormState }`                        | `FormState` does not exist, use `FieldState`                                     |
 | **Null in model**      | `signal({ name: null })`                      | `signal({ name: '' })` or `signal({ age: 0 })`                                   |
 | **Validate syntax**    | `validate(s.field, { value } => ...)`         | `validate(s.field, ({ value }) => ...)`                                          |
-| **Checkbox Array**     | `[formField]="form.tags"` (string[])          | Checkboxes ONLY bind to `boolean`                                                |
+| **Checkbox Array**     | `[formField]="form.tags"` (string[])          | Checkboxes ONLY bind to `boolean`: one boolean field per option                  |
 
-## Big form example
+## Big Form Example
 
 ### `src/app/app.ts`
 
@@ -562,7 +561,7 @@ export class App {
     },
     package: {
       tier: "economy",
-      extras: [] as string[],
+      extras: { wifi: false, gym: false },
     },
     companions: [] as Array<{ name: string; relation: string }>,
   });
@@ -703,11 +702,15 @@ export class App {
     @if (!bookingForm.package.extras().hidden()) {
     <div>
       <h3>Extras</h3>
-      <!-- Multi-select for arrays must use select multiple -->
-      <select multiple [formField]="bookingForm.package.extras">
-        <option value="wifi">WiFi</option>
-        <option value="gym">Gym</option>
-      </select>
+      <!-- Multiple choices: one boolean field per option, bound to a checkbox -->
+      <label>
+        <input type="checkbox" [formField]="bookingForm.package.extras.wifi" />
+        WiFi
+      </label>
+      <label>
+        <input type="checkbox" [formField]="bookingForm.package.extras.gym" />
+        Gym
+      </label>
     </div>
     }
   </section>
@@ -737,7 +740,7 @@ export class App {
 </form>
 ```
 
-## Recovering from build errors
+## Recovering from Build Errors
 
 If you encounter build errors, here are the most common fixes:
 
@@ -765,7 +768,7 @@ this.model.update((m) => ({ ...m, address: { ...m.address, street: "Main St" } }
 
 ### `Type 'string[]' is not assignable to type 'string'`
 
-**Problem**: Binding `[formField]` to an array field with a single-value `<select>`.
+**Problem**: Binding `[formField]` to an array field with a `<select>`. The native `<select>` control only supports a single string value, and `<select multiple>` is not supported by `[formField]`.
 
 ```html
 <!-- WRONG - assignees is string[], select expects string -->
@@ -773,10 +776,12 @@ this.model.update((m) => ({ ...m, address: { ...m.address, street: "Main St" } }
   ...
 </select>
 
-<!-- RIGHT - Use select multiple for array fields -->
+<!-- ALSO WRONG - <select multiple> is not supported by [formField] -->
 <select multiple [formField]="form.assignees">
-  <option value="us">US</option>
+  ...
 </select>
+
+<!-- RIGHT - Model each option as its own boolean field, bound to a checkbox (see below) -->
 ```
 
 ### `NG8022: Setting the 'readonly/min/max/value' attribute is not allowed`
@@ -801,28 +806,10 @@ min(s.age, 18); max(s.age, 99); // Then just:
 <!-- WRONG - tags is string[] -->
 <input type="checkbox" [formField]="form.tags" />
 
-<!-- RIGHT - Use select multiple for array values -->
-<select multiple [formField]="form.tags">
-  <option value="a">A</option>
-</select>
-
-<!-- OR - Map to boolean fields in the model -->
+<!-- RIGHT - Map each option to a boolean field in the model -->
 protected readonly model = signal({ hasWifi: false, hasGym: false });
 <input type="checkbox" [formField]="form.hasWifi" />
-```
-
-### `'when' does not exist in type` for pattern/email/min/max
-
-**Problem**: Using `when` option with validators other than `required`.
-
-```ts
-// WRONG - when only works with required
-pattern(s.ssn, /^\d{3}-\d{2}-\d{4}$/, { when: isJoint });
-
-// RIGHT - use applyWhen for conditional non-required validators
-applyWhen(s.ssn, isJoint, (ssnPath) => {
-  pattern(ssnPath, /^\d{3}-\d{2}-\d{4}$/);
-});
+<input type="checkbox" [formField]="form.hasGym" />
 ```
 
 ### `Expected 3 arguments, but got 2` for applyWhen

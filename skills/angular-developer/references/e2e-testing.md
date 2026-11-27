@@ -1,9 +1,9 @@
-# End-to-End (E2E) testing
+# End-to-End (E2E) Testing
 
 > [!IMPORTANT]
 > Only use the setup guidelines in this file if there is no existing E2E testing framework configured in the workspace, or if the user has explicitly requested to change or set up E2E testing.
 
-## Setting up and running E2E tests
+## Setting Up and Running E2E Tests
 
 Add supported E2E frameworks to the project using `ng add`:
 
@@ -34,6 +34,6 @@ Run E2E tests:
 ng e2e [project] [options]
 ```
 
-## Custom & enterprise testing tools
+## Custom & Enterprise Testing Tools
 
 For custom enterprise runners (e.g., Katalon Studio, TestCafe, Selenium), define execution commands in `package.json` scripts.
