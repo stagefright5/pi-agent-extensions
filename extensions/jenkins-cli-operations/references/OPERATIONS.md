@@ -108,4 +108,4 @@ All helpers support `--config PATH`. Existing single-connection files resolve as
 
 ## Reporting results
 
-Use build/report URLs returned by Jenkins, not guessed URLs for encoded names. Report `SUCCESS`, `UNSTABLE`, `FAILURE`, or `ABORTED` as returned. Separate local process interruption from Jenkins status; CLI follow may return 125 on interruption while the server-side build continues. Separate test/build failures from non-fatal post-processing warnings.
+Report the triggered build URL using the Jenkins-returned `Job URL` plus the build number (`<Job URL><N>/`, labeled expected if still queued); never guess encoded job paths. Report `SUCCESS`, `UNSTABLE`, `FAILURE`, or `ABORTED` as returned. Separate local process interruption from Jenkins status; CLI follow may return 125 on interruption while the server-side build continues. Separate test/build failures from non-fatal post-processing warnings.
