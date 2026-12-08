@@ -1,0 +1,700 @@
+/* Neutrinos report theme for WeasyPrint. A4 page size, Poppins font, navy #00053D, and blue #0066FF.
+   Set data-title and data-footer on <body> to populate running headers and footers. */
+@page {
+  size: A4;
+  margin: 26mm 16mm 20mm 16mm;
+  @top-left {
+    width: 50%;
+    content: url("neutrinos-logo.svg");
+    vertical-align: bottom;
+    padding-bottom: 5pt;
+    border-bottom: 0.6pt solid #d9dfea;
+  }
+  @top-right {
+    width: 50%;
+    content: string(header-title);
+    font:
+      500 7.5pt Poppins,
+      "DejaVu Sans",
+      sans-serif;
+    color: #64748b;
+    vertical-align: bottom;
+    padding-bottom: 6pt;
+    border-bottom: 0.6pt solid #d9dfea;
+  }
+  @bottom-left {
+    width: 65%;
+    content: string(footer-text);
+    font:
+      400 7pt Poppins,
+      "DejaVu Sans",
+      sans-serif;
+    color: #64748b;
+    vertical-align: top;
+    padding-top: 6pt;
+    border-top: 0.6pt solid #d9dfea;
+  }
+  @bottom-right {
+    width: 35%;
+    content: "Page " counter(page) " of " counter(pages);
+    font:
+      500 7pt Poppins,
+      "DejaVu Sans",
+      sans-serif;
+    color: #1e293b;
+    vertical-align: top;
+    padding-top: 6pt;
+    border-top: 0.6pt solid #d9dfea;
+  }
+}
+@page cover {
+  size: A4;
+  margin: 0;
+  @top-left {
+    content: none;
+    border: 0;
+  }
+  @top-center {
+    content: none;
+    border: 0;
+  }
+  @top-right {
+    content: none;
+    border: 0;
+  }
+  @bottom-left {
+    content: none;
+    border: 0;
+  }
+  @bottom-center {
+    content: none;
+    border: 0;
+  }
+  @bottom-right {
+    content: none;
+    border: 0;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  font-family: Poppins, "DejaVu Sans", sans-serif;
+  font-size: 8.4pt;
+  line-height: 1.5;
+  color: #1e293b;
+}
+body {
+  margin: 0;
+  string-set:
+    header-title attr(data-title),
+    footer-text attr(data-footer);
+}
+p {
+  margin: 0;
+}
+b {
+  font-weight: 500;
+  color: #0b1220;
+}
+
+/* cover */
+.cover {
+  page: cover;
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  background: #00053d;
+  color: #fff;
+  overflow: hidden;
+  break-after: page;
+}
+.cover::before {
+  content: "";
+  position: absolute;
+  left: 62mm;
+  top: 78mm;
+  width: 397mm;
+  height: 253mm;
+  background-image: url("neutrinos-mark.svg");
+  background-repeat: no-repeat;
+  background-size: contain;
+  opacity: 0.16;
+  z-index: 0;
+}
+.cover::after {
+  content: "";
+  position: absolute;
+  left: 20mm;
+  top: 20mm;
+  width: 62.4mm;
+  height: 10.7mm;
+  background-image: url("neutrinos-logo-white.svg");
+  background-repeat: no-repeat;
+  background-size: contain;
+  z-index: 1;
+}
+.cv-main {
+  position: absolute;
+  left: 20mm;
+  right: 20mm;
+  top: 104mm;
+  z-index: 1;
+}
+.cv-eyebrow {
+  font-size: 9.5pt;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #5c9dff;
+}
+.cv-title {
+  font-size: 38pt;
+  line-height: 1.12;
+  font-weight: 700;
+  margin-top: 10pt;
+  letter-spacing: -0.01em;
+}
+.cv-rule {
+  width: 22mm;
+  height: 2.2pt;
+  background: #0066ff;
+  margin: 18pt 0 14pt;
+}
+.cv-sub {
+  font-size: 12.5pt;
+  font-weight: 300;
+  color: #d5dcf2;
+}
+.cv-meta {
+  position: absolute;
+  left: 20mm;
+  right: 20mm;
+  bottom: 30mm;
+  width: 170mm;
+  border-collapse: collapse;
+  table-layout: fixed;
+  border-top: 0.6pt solid rgba(255, 255, 255, 0.28);
+  z-index: 1;
+}
+.cv-meta td {
+  white-space: nowrap;
+  padding: 10pt 8pt 0 0;
+  font-size: 8.6pt;
+  font-weight: 500;
+  vertical-align: top;
+  color: #fff;
+}
+.cv-meta span {
+  display: block;
+  font-size: 6.6pt;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8fa0cf;
+  margin-bottom: 3pt;
+}
+.cv-foot {
+  position: absolute;
+  left: 20mm;
+  bottom: 14mm;
+  font-size: 7.5pt;
+  color: #8fa0cf;
+  letter-spacing: 0.04em;
+  z-index: 1;
+}
+
+/* headings & flow */
+.sec {
+  break-before: page;
+}
+.sec > h1,
+.front > h1 {
+  margin-top: 4pt;
+}
+.sec.nobreak {
+  break-before: auto;
+  break-inside: avoid;
+  margin-top: 20pt;
+}
+.front {
+  break-before: auto;
+}
+h1 {
+  font-size: 17pt;
+  line-height: 1.2;
+  font-weight: 700;
+  color: #00053d;
+  margin: 0 0 6pt;
+  padding-bottom: 7pt;
+  border-bottom: 1.6pt solid #0066ff;
+  bookmark-level: 1;
+}
+h1 .num {
+  color: #0066ff;
+  margin-right: 9pt;
+}
+h1.plain {
+  font-size: 14pt;
+  border-bottom-width: 1.2pt;
+  bookmark-level: none;
+}
+h2 {
+  font-size: 7.4pt;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: #0066ff;
+  margin: 13pt 0 5pt;
+  break-after: avoid;
+  bookmark-level: 2;
+}
+h2.pb {
+  break-before: page;
+  margin-top: 4pt;
+}
+h3 {
+  font-size: 8.6pt;
+  font-weight: 500;
+  color: #00053d;
+  margin: 0 0 5pt;
+  break-after: avoid;
+  bookmark-level: none;
+}
+h4 {
+  bookmark-level: none;
+}
+.sub {
+  color: #475569;
+  margin: 6pt 0 10pt;
+}
+.lead {
+  font-size: 9.2pt;
+  color: #1e293b;
+  margin: 8pt 0 2pt;
+}
+.fig {
+  font-size: 7pt;
+  color: #64748b;
+  margin-top: 4pt;
+}
+.keep {
+  break-inside: avoid;
+}
+
+/* front matter */
+table.kv {
+  border-collapse: collapse;
+  width: 100%;
+  margin-top: 8pt;
+}
+table.kv th {
+  text-align: left;
+  font-weight: 400;
+  color: #64748b;
+  width: 32%;
+  padding: 5pt 10pt 5pt 0;
+  vertical-align: top;
+  border-bottom: 0.5pt solid #e3e8f0;
+}
+table.kv td {
+  padding: 5pt 0;
+  border-bottom: 0.5pt solid #e3e8f0;
+  color: #0b1220;
+  font-weight: 500;
+}
+ol.toc {
+  list-style: none;
+  margin: 10pt 0 0;
+  padding: 0;
+}
+ol.toc li {
+  border-bottom: 0.5pt solid #e3e8f0;
+}
+ol.toc a {
+  display: block;
+  color: #0b1220;
+  text-decoration: none;
+  padding: 6.5pt 0;
+  font-size: 9.4pt;
+}
+ol.toc a::after {
+  content: leader(" ") target-counter(attr(href), page);
+  color: #00053d;
+  font-weight: 500;
+}
+ol.toc .tn {
+  display: inline-block;
+  width: 18pt;
+  color: #0066ff;
+  font-weight: 700;
+}
+
+/* tiles */
+.tiles {
+  display: grid;
+  gap: 6pt;
+  grid-template-columns: repeat(4, 1fr);
+}
+.tiles.c3 {
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 12pt;
+}
+.tiles.c2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+.tile {
+  background: #f4f6fa;
+  border-top: 1.6pt solid #c9d3e4;
+  border-radius: 0 0 3pt 3pt;
+  padding: 6.5pt 9pt;
+  break-inside: avoid;
+}
+.tile.good {
+  border-top-color: #15803d;
+}
+.tile .v {
+  font-size: 13.5pt;
+  line-height: 1.2;
+  font-weight: 700;
+  color: #00053d;
+}
+.tile.good .v {
+  color: #15803d;
+}
+.tile .k {
+  margin-top: 3pt;
+  font-weight: 500;
+  color: #0b1220;
+  font-size: 8pt;
+}
+.tile .n {
+  color: #64748b;
+  font-size: 7.2pt;
+  line-height: 1.35;
+}
+
+/* cards & callouts */
+.card {
+  display: flex;
+  gap: 12pt;
+  background: #f4f6fa;
+  border-left: 2.4pt solid #0066ff;
+  border-radius: 0 3pt 3pt 0;
+  padding: 8pt 11pt;
+  break-inside: avoid;
+}
+.card.note {
+  border-left-color: #94a3b8;
+}
+.card.wide {
+  background: #eaf1ff;
+  margin-bottom: 6pt;
+}
+.card .big {
+  flex: 0 0 62pt;
+  font-size: 15pt;
+  line-height: 1.2;
+  font-weight: 700;
+  color: #00053d;
+  white-space: nowrap;
+}
+.card.wide .big {
+  flex-basis: 88pt;
+  font-size: 17pt;
+}
+.card .body {
+  flex: 1;
+}
+.card .t {
+  font-weight: 500;
+  color: #0b1220;
+  font-size: 8.8pt;
+}
+.card .d {
+  color: #475569;
+  font-size: 7.8pt;
+  margin-top: 2pt;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6pt;
+}
+.scens {
+  margin-top: 4pt;
+}
+.scens .scen {
+  margin-top: 2pt;
+}
+.scen {
+  display: flex;
+  gap: 5pt;
+  color: #475569;
+  font-size: 7.8pt;
+}
+.scen .mk {
+  flex: 0 0 9pt;
+  font-family: "DejaVu Sans";
+  font-weight: 700;
+}
+.scen.y .mk {
+  color: #15803d;
+}
+.scen.w .mk {
+  color: #b45309;
+}
+.callout {
+  background: #eaf1ff;
+  border-left: 2.4pt solid #0066ff;
+  border-radius: 0 3pt 3pt 0;
+  padding: 9pt 11pt;
+  color: #334155;
+}
+
+/* tables */
+table.t {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 7.3pt;
+  line-height: 1.4;
+}
+table.t.fixed {
+  table-layout: fixed;
+  width: 178mm;
+}
+table.t th,
+table.t td {
+  padding: 4pt 5pt;
+  text-align: right;
+  vertical-align: top;
+  border-bottom: 0.5pt solid #e3e8f0;
+}
+table.t th.l,
+table.t td.l {
+  text-align: left;
+}
+table.t thead tr {
+  background: #00053d;
+}
+table.t thead th {
+  color: #fff;
+  font-weight: 500;
+  font-size: 6.9pt;
+  vertical-align: bottom;
+  border-bottom: 0;
+  line-height: 1.3;
+}
+table.t td {
+  white-space: nowrap;
+}
+table.t td.l,
+table.t td.wrap {
+  white-space: normal;
+}
+table.t td.key {
+  font-weight: 700;
+  color: #00053d;
+}
+tbody.run,
+table.t tr {
+  break-inside: avoid;
+}
+table.t tr.grp td {
+  text-align: left;
+  background: #eaf1ff;
+  border-top: 1pt solid #0066ff;
+  border-bottom: 0;
+  padding: 5pt 6pt;
+}
+table.t tr.grp b {
+  color: #00053d;
+  font-size: 8pt;
+}
+table.t tr.grp .gm {
+  color: #475569;
+  margin-left: 8pt;
+}
+table.t tr.grp .gp {
+  color: #64748b;
+  font-size: 6.9pt;
+}
+table.t tr.total td {
+  font-weight: 500;
+  color: #00053d;
+  border-top: 1pt solid #00053d;
+  border-bottom: 0;
+}
+table.t tr.rec td {
+  background: #eaf1ff;
+  font-weight: 500;
+}
+.ok {
+  color: #15803d;
+}
+.bad {
+  color: #c81e1e;
+}
+.warn {
+  color: #b45309;
+}
+.mute {
+  color: #64748b;
+}
+.dual {
+  white-space: nowrap;
+}
+.dual + .dual {
+  margin-top: 2pt;
+}
+.tg {
+  display: block;
+  font-size: 5.6pt;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748b;
+  line-height: 1.3;
+}
+
+/* charts */
+.mini-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 11pt 12pt;
+  margin-top: 4pt;
+}
+.mini {
+  break-inside: avoid;
+  border: 0.5pt solid #e3e8f0;
+  border-radius: 3pt;
+  padding: 7pt 6pt 3pt;
+}
+.mini h4 {
+  margin: 0 0 2pt;
+  font-size: 8.2pt;
+  font-weight: 500;
+  color: #00053d;
+}
+.mini svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.legend {
+  margin-top: 10pt;
+  color: #475569;
+  font-size: 7.4pt;
+}
+.legend span {
+  margin-right: 14pt;
+}
+.legend i {
+  display: inline-block;
+  width: 7pt;
+  height: 7pt;
+  border-radius: 1.5pt;
+  margin-right: 4pt;
+}
+.legend .key {
+  color: #64748b;
+}
+table.two {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12pt;
+  table-layout: fixed;
+}
+table.two > tbody > tr > td,
+table.two > tr > td {
+  vertical-align: top;
+  width: 50%;
+  padding: 0 9pt 0 0;
+}
+table.two > tbody > tr > td + td,
+table.two > tr > td + td {
+  padding: 0 0 0 9pt;
+}
+table.hbars {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 7.4pt;
+}
+table.hbars td {
+  padding: 2pt 0;
+}
+td.hl {
+  width: 43%;
+  color: #334155;
+  white-space: nowrap;
+}
+.track {
+  position: relative;
+  height: 13pt;
+  background: #f4f6fa;
+  border-radius: 2pt;
+  overflow: hidden;
+}
+.fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 2pt;
+}
+.val {
+  position: absolute;
+  left: 5pt;
+  top: 0;
+  line-height: 13pt;
+  font-weight: 500;
+  color: #00053d;
+}
+
+/* method & chips */
+.rules {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6pt;
+}
+.rules div {
+  background: #f4f6fa;
+  border-radius: 3pt;
+  padding: 8pt 10pt;
+  color: #475569;
+  font-size: 7.8pt;
+  break-inside: avoid;
+}
+.rules b {
+  display: block;
+  font-size: 8.4pt;
+  color: #00053d;
+  margin-bottom: 1pt;
+}
+ol.method {
+  margin: 0;
+  padding-left: 15pt;
+  color: #334155;
+}
+ol.method li {
+  margin-bottom: 4pt;
+  padding-left: 3pt;
+}
+ol.method li::marker {
+  color: #0066ff;
+  font-weight: 700;
+}
+.steps {
+  line-height: 1.9;
+}
+.step {
+  border: 0.5pt solid #c9d3e4;
+  border-radius: 2pt;
+  padding: 0.5pt 4pt;
+  background: #fff;
+  white-space: nowrap;
+}
+.arrow {
+  color: #0066ff;
+  margin: 0 3pt;
+  font-family: "DejaVu Sans";
+}
