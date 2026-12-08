@@ -80,7 +80,7 @@ jenkins --profile staging download 'Folder/Job' 123 --all --out /absolute/output
 jenkins --profile staging cli -- help COMMAND
 ```
 
-Repeat `--param NAME=VALUE` or use `--params-file PATH`. Without `--follow`, a build queues and returns; this is not evidence of success. `--follow --verbose` streams console output. Interrupting local follow does not necessarily stop the server-side build.
+Repeat `--param NAME=VALUE` or use `--params-file PATH`. Without `--follow`, a build waits until Jenkins starts it, prints the full build URL, and returns; this is not evidence of success. `--follow` waits for completion and prints the full build URL once Jenkins starts the build; `--follow --verbose` also streams console output. Interrupting local wait or follow does not necessarily stop the server-side build.
 
 `build --dry-run` inspects and validates without queueing. Execution requires `--yes` or interactive typed confirmation. `--dry-run` takes precedence over `--yes`. Agents must present the summary and obtain fresh user confirmation before passing `--yes`; the executable cannot verify that conversation.
 

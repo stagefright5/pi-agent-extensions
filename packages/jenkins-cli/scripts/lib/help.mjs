@@ -85,15 +85,15 @@ Parameters:
 
 Execution:
   --dry-run                   Inspect, validate, and summarize without queueing a build
-  --follow                    Wait for the final Jenkins result
+  --follow                    Wait for the final Jenkins result and print the build URL
   --verbose                   Stream console output; requires --follow
   --yes                       Execute without interactive confirmation
 
 Safety:
   Without --yes, type "trigger JOB" interactively. Non-interactive execution requires --yes.
   Agents may use --yes only after presenting the summary and obtaining fresh explicit user confirmation.
-  --dry-run takes precedence over --yes. Without --follow, queue and return; this does not mean success.
-  Interrupting local follow does not necessarily stop the server-side build.
+  --dry-run takes precedence over --yes. Without --follow, wait for the build to start, print the build URL, and return; this does not mean success.
+  Interrupting local wait or follow does not necessarily stop the server-side build.
 
 Example:
   jenkins --profile staging build 'Folder/Job' --param BRANCH=main --follow --dry-run`,

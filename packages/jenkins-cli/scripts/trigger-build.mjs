@@ -4,14 +4,15 @@ import { readFile, stat } from 'node:fs/promises';
 import readline from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
 
+import { spawnBuildWithUrl } from './lib/build-output.mjs';
 import {
     cliInvocation,
     consumeConfigArg,
     inspectJob,
     isSensitiveName,
+    jobApiPath,
     loadConfig,
     parameterDefinitions,
-    spawnInherited,
     withAuthFile,
 } from './lib/config.mjs';
 
@@ -109,7 +110,7 @@ async function main() {
     console.log(`  Buildable: ${job.buildable}; in queue: ${job.inQueue}; next build: ${job.nextBuildNumber}`);
     console.log(`  Action: ${dryRun ? 'dry run; do not queue' : 'queue build'}`);
     console.log(
-        `  Mode: ${follow ? 'follow until completion' : 'queue and return'}${verbose ? ', stream console' : ''}`,
+        `  Mode: ${follow ? 'follow until completion' : 'wait for start and return'}${verbose ? ', stream console' : ''}`,
     );
     console.log('  Parameters:');
     if (!Object.keys(parameters).length) console.log('    (defaults only)');
@@ -135,11 +136,16 @@ async function main() {
     const buildArgs = ['build', jobName];
     for (const [name, value] of Object.entries(parameters)) buildArgs.push('-p', `${name}=${value}`);
     if (follow) buildArgs.push('-f');
+    else buildArgs.push('-w');
     if (verbose) buildArgs.push('-v');
 
+    const jobBaseUrl = job.url || `${config.url}/${jobApiPath(jobName)}/`;
     const result = await withAuthFile(config, async (authFile) => {
         const invocation = cliInvocation(config, authFile, buildArgs);
-        return spawnInherited(invocation.command, invocation.args);
+        return spawnBuildWithUrl(invocation.command, invocation.args, {
+            jobUrl: jobBaseUrl,
+            verbose,
+        });
     });
     if (result.signal) console.error(`Jenkins CLI terminated by signal ${result.signal}`);
     process.exitCode = result.code;
