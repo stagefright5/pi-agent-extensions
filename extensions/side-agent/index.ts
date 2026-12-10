@@ -178,7 +178,6 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 	let token: string | undefined;
 	let liveRecord: LiveRecord | undefined;
 	let blockedReason: string | undefined;
-	let sendToolRegistered = false;
 
 	// Parent-only state.
 	const announced = new Set<string>();
@@ -188,6 +187,50 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 	pi.registerFlag(LAUNCH_FLAG, {
 		description: "Internal: launch token for a side agent opened by /side",
 		type: "string",
+	});
+
+	// Register identically in parent and child sessions so forked side agents keep a
+	// byte-for-byte identical tool list and system prompt prefix (preserving prompt cache).
+	// Runtime checks in sendingContext() still reject calls outside a verified side agent.
+	pi.registerTool({
+		name: SEND_TOOL,
+		label: "Send to main agent",
+		exposure: "direct",
+		description:
+			"Side-agent only: send text to the main session's inbox when explicitly asked by the user inside a forked side-agent conversation. Do not call in a main session. Maximum 64 KiB UTF-8. The main user must preview and accept it; this does not start a main-agent turn.",
+		promptSnippet:
+			"Send user-requested text from a side agent to the main agent's inbox (side-agent sessions only)",
+		promptGuidelines: [
+			"side_agent_send works only inside a forked side-agent conversation; never call it in a main session. Inside a side agent, when the user explicitly asks to send a message or result to the main agent, use side_agent_send with that text (for example, send hi means text: hi). Do not send unsolicited updates.",
+			"Inside a side agent, use side_agent_send rather than asking the user to run /side send. Never write Side Agent inbox, linkage, or control files directly. If side_agent_send is unavailable or fails, report that instead of bypassing it through filesystem tools.",
+			"A successful side_agent_send queues a message for /side inbox review; it does not mean the main user has accepted it or the main agent has responded.",
+		],
+		parameters: Type.Object(
+			{ text: Type.String({ minLength: 1, description: "The exact message or result to send." }) },
+			{ additionalProperties: false },
+		),
+		outputSchema: Type.Object({
+			message_id: Type.String(),
+			parent_session_id: Type.String(),
+		}),
+		constrainedSampling: { type: "json_schema", strict: "prefer" },
+		annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+		executionMode: "sequential",
+		async execute(_toolCallId, params, abortSignal, _onUpdate, ctx) {
+			if (abortSignal?.aborted) throw new Error("Send cancelled; nothing was sent.");
+			const message = enqueueResult(ctx, params.text, scope.signal, {
+				sourceEntryId: ctx.sessionManager.getLeafId(),
+				edited: false,
+			});
+			return {
+				content: [{ type: "text", text: SENT_NOTICE }],
+				details: { messageId: message.messageId, parentSessionId: message.parentSessionId },
+				structuredContent: {
+					message_id: message.messageId,
+					parent_session_id: message.parentSessionId,
+				},
+			};
+		},
 	});
 
 	pi.registerMessageRenderer<ResultDetails>(RESULT_TYPE, (message, options, theme) => {
@@ -286,7 +329,6 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 		liveRecord = undefined;
 		blockedReason = undefined;
 		reportedState = undefined;
-		if (provenance || sendToolRegistered) registerSendTool(!!provenance);
 		if (provenance) startChild(ctx, provenance);
 		else startParent(ctx);
 	});
@@ -1067,51 +1109,6 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 			return;
 		}
 		await rex.focus(pane);
-	}
-
-	/** Register only in children; withdraw it if this instance switches to a main session. */
-	function registerSendTool(enabled: boolean): void {
-		const signal = scope.signal;
-		sendToolRegistered = true;
-		pi.registerTool({
-			name: SEND_TOOL,
-			label: "Send to main agent",
-			exposure: enabled ? "direct" : "hidden",
-			description:
-				"Send text to this side agent's main-session inbox, only when the user explicitly asks to send it. Maximum 64 KiB UTF-8. The main user must preview and accept it; this does not start a main-agent turn.",
-			promptSnippet: "Send user-requested text to the main agent's inbox for review",
-			promptGuidelines: [
-				"You are a side agent. When the user explicitly asks to send a message or result to the main agent, use side_agent_send with that text (for example, send hi means text: hi). Do not send unsolicited updates.",
-				"Use side_agent_send rather than asking the user to run /side send. Never write Side Agent inbox, linkage, or control files directly. If side_agent_send is unavailable or fails, report that instead of bypassing it through filesystem tools.",
-				"A successful side_agent_send queues a message for /side inbox review; it does not mean the main user has accepted it or the main agent has responded.",
-			],
-			parameters: Type.Object(
-				{ text: Type.String({ minLength: 1, description: "The exact message or result to send." }) },
-				{ additionalProperties: false },
-			),
-			outputSchema: Type.Object({
-				message_id: Type.String(),
-				parent_session_id: Type.String(),
-			}),
-			constrainedSampling: { type: "json_schema", strict: "prefer" },
-			annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-			executionMode: "sequential",
-			async execute(_toolCallId, params, abortSignal, _onUpdate, ctx) {
-				if (abortSignal?.aborted) throw new Error("Send cancelled; nothing was sent.");
-				const message = enqueueResult(ctx, params.text, signal, {
-					sourceEntryId: ctx.sessionManager.getLeafId(),
-					edited: false,
-				});
-				return {
-					content: [{ type: "text", text: SENT_NOTICE }],
-					details: { messageId: message.messageId, parentSessionId: message.parentSessionId },
-					structuredContent: {
-						message_id: message.messageId,
-						parent_session_id: message.parentSessionId,
-					},
-				};
-			},
-		});
 	}
 
 	/** Recheck identity and ownership at the write boundary, including after an editor await. */

@@ -660,7 +660,12 @@ test("side_agent_send queues exact text with session-derived provenance; only ex
 	const child = makeChild(env);
 	const main = env.agent(env.parent);
 	await main.emit("session_start");
-	assert.equal(main.tools.has(SEND_TOOL), false, "not registered in main sessions");
+	assert.equal(
+		main.tools.get(SEND_TOOL)?.exposure,
+		"direct",
+		"registered identically in main and child sessions to preserve prompt cache on fork",
+	);
+	await assert.rejects(main.send("hi"), /only inside/, "main sessions still reject execution");
 	const sm = SessionManager.open(child.childSessionFile);
 	const side = env.agent(sm);
 	await side.emit("session_start");
@@ -719,12 +724,11 @@ test("send rejects invalid text, cancelled calls, lost ownership and inconsisten
 	assert.equal(env.store.listInbox(env.parent.getSessionId(), "pending").length, 1, "exact byte limit is allowed");
 });
 
-test("send is withdrawn after session replacement and stale tool/editor callbacks cannot write", async (t) => {
+test("send is rejected after session replacement and stale editor callbacks cannot write", async (t) => {
 	const env = workspace(t);
 	const child = makeChild(env);
 	const side = env.agent(SessionManager.open(child.childSessionFile));
 	await side.emit("session_start");
-	const staleTool = side.tools.get(SEND_TOOL)!;
 	let finish!: (text: string) => void;
 	side.answers.editor.push(
 		() =>
@@ -735,14 +739,11 @@ test("send is withdrawn after session replacement and stale tool/editor callback
 	const editing = side.run("send");
 	await waitFor(() => !!finish, "send editor");
 	await side.emit("session_shutdown");
+	await assert.rejects(side.send("hi"), /no longer active/);
 	side.ctx.sessionManager = env.parent;
 	await side.emit("session_start");
-	assert.equal(side.tools.get(SEND_TOOL)!.exposure, "hidden");
+	assert.equal(side.tools.get(SEND_TOOL)!.exposure, "direct");
 	await assert.rejects(side.send("hi"), /only inside/);
-	await assert.rejects(
-		staleTool.execute("old-call", { text: "hi" }, undefined, undefined, side.ctx as never),
-		/no longer active/,
-	);
 	finish("hi");
 	await editing;
 	assert.equal(env.store.listInbox(env.parent.getSessionId(), "pending").length, 0);
