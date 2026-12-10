@@ -340,7 +340,9 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 			pid: process.pid,
 			token,
 			rexBlockId: process.env.REX_BLOCK,
-			rexSessionId: process.env.REX_SESSION,
+			rexSessionId:
+				process.env.REX_SESSION ??
+				(managed ? launch.parentPane.sessionId : reloaded ? previous.rexSessionId : undefined),
 			parentPane: managed ? launch.parentPane : reloaded ? previous.parentPane : undefined,
 			parentPid: managed ? launch.parentPid : reloaded ? previous.parentPid : undefined,
 			startedAt: reloaded ? previous.startedAt : now,
@@ -350,6 +352,15 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 			issues: reloaded ? previous.issues : undefined,
 		};
 		writeLive({});
+		if (process.env.REX_BLOCK && !liveRecord.rexSessionId) {
+			const childSignal = scope.signal;
+			void rex
+				.self()
+				.then((pane) => {
+					if (!childSignal.aborted) writeLive({ rexSessionId: pane.sessionId });
+				})
+				.catch(() => {});
+		}
 		every(HEARTBEAT_MS, () => writeLive({ busy: sessionCtx ? !sessionCtx.isIdle() : false }));
 		every(1000, () => {
 			const request = store.takeControl(sessionId, token);
@@ -631,7 +642,7 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 	}
 
 	function requireRexEnvironment(ctx: ExtensionContext): boolean {
-		if (process.env.REX_SESSION && process.env.REX_BLOCK) return true;
+		if (process.env.REX_BLOCK) return true;
 		ctx.ui.notify("Side agents open in a Rex split. Run Pi inside a Rex terminal pane.", "error");
 		return false;
 	}

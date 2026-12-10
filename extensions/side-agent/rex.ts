@@ -108,18 +108,18 @@ export class RexClient {
 	}
 
 	/**
-	 * This process's pane, from REX_SESSION/REX_BLOCK confirmed by `whoami` on the same server.
-	 * Never falls back to the focused pane.
+	 * This process's pane, from REX_BLOCK confirmed by `whoami` on the same server.
+	 * Rex 1.0+ no longer sets REX_SESSION because a pane keeps its block ID across session moves;
+	 * `whoami` supplies the authoritative `session_id` for the pane. Never falls back to the focused pane.
 	 */
 	async self(): Promise<RexPane> {
-		const session = this.env.REX_SESSION;
 		const block = this.env.REX_BLOCK;
-		if (!isId(session, "session") || !isId(block, "block"))
+		if (!isId(block, "block"))
 			throw new RexError("unavailable", "Side agents must be opened from Pi running inside a Rex terminal pane.");
 		await this.checkCapability();
 		const who = await this.json(["whoami", "--json"], "whoami");
 		if (
-			who.session_id !== session ||
+			!isId(who.session_id, "session") ||
 			who.block_id !== block ||
 			!isId(who.window_id, "window") ||
 			typeof who.instance_id !== "string" ||
@@ -127,9 +127,14 @@ export class RexClient {
 		)
 			throw new RexError(
 				"unavailable",
-				"Rex could not confirm this pane (its REX_SESSION/REX_BLOCK are stale or belong to another server).",
+				"Rex could not confirm this pane (its REX_BLOCK is stale or belongs to another server).",
 			);
-		return { serverInstanceId: who.instance_id, sessionId: session, windowId: who.window_id, blockId: block };
+		return {
+			serverInstanceId: who.instance_id,
+			sessionId: who.session_id,
+			windowId: who.window_id,
+			blockId: block,
+		};
 	}
 
 	/** The connected server's identity, for checking stored panes against a restarted server. */

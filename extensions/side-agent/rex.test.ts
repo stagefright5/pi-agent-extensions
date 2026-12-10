@@ -49,6 +49,15 @@ test("self() is resolved from REX_* and confirmed by whoami on a supported serve
 		router({ version: ok({ api_revision: 10 }), whoami: ok({ ...who, block_id: "block:other" }) }),
 	);
 	await assert.rejects(stale.rex.self(), (error: RexError) => error.kind === "unavailable");
+	const withoutSessionEnv = client(router({ version: ok({ api_revision: 31 }), whoami: ok(who) }), {
+		REX_SESSION: undefined,
+	});
+	assert.deepEqual(await withoutSessionEnv.rex.self(), {
+		serverInstanceId: "srv-1",
+		sessionId: "session:s1",
+		windowId: "window:w1",
+		blockId: "block:parent",
+	});
 	const outside = client(() => ok(who), { REX_BLOCK: "" });
 	await assert.rejects(outside.rex.self(), /inside a Rex terminal pane/);
 	const old = client(router({ version: ok({ api_revision: 9 }) }));
