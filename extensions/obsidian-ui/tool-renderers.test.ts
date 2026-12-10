@@ -41,10 +41,12 @@ const context = (extra = {}) => ({
 	isError: false,
 	durationMs: undefined,
 	outputPad: 1,
+	keyText: () => "ctrl+o",
+	keyHint: (_id: string, description: string) => `ctrl+o ${description}`,
 	...extra,
 });
 const result = (text: string, details?: unknown) => ({ content: [{ type: "text" as const, text }], details });
-const render = (component: { render(width: number): string[] }, width = 80) =>
+const render = (component: { render(width: number): readonly string[] }, width = 80) =>
 	component.render(width).map(plain).join("\n");
 
 test("headers handle partial arguments, sanitize metadata, and only show real durations", () => {

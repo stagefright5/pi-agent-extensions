@@ -435,4 +435,25 @@ test("embedded pickers skip the title row, expose the count, and accept small ho
 	assert.equal(embedded.countLabel, "1/5");
 	assert.equal(make(true, () => 4).render(60).length, 4, "embedded heights may go below the standalone minimum");
 	assert.equal(make(false, () => 4).render(60).length, 8);
+	assert.equal(embedded.renderBody(60, 10).length, 10, "renderBody honors host-supplied height");
+});
+
+test("Kitty CSI-u digits toggle filter chips and wheel over preview scrolls preview", () => {
+	const body = Array.from({ length: 60 }, (_, i) => `preview line ${i}`).join("\n");
+	const { picker } = makePicker({
+		items: [
+			{ text: body, project: "alpha", age: 1 },
+			{ text: "second item", project: "beta", age: 2 },
+		],
+	});
+	picker.render(120);
+	picker.handleInput(KEY.ctrlF);
+	picker.handleInput("\x1b[49u"); // Kitty CSI-u '1'
+	assert.equal(picker.results.length, 1, "filter chip 1 toggled via Kitty CSI-u");
+	const before = picker.render(120).map(plain).join("\n");
+	assert.match(before, /│ preview line 0\b/u);
+	picker.handleMouse(mouse("wheel", 5, { x: 95, wheelDelta: 3 }));
+	const after = picker.render(120).map(plain).join("\n");
+	assert.doesNotMatch(after, /│ preview line 0\b/u, "wheel over preview pane scrolled preview");
+	assert.match(after, /│ preview line 3\b/u);
 });

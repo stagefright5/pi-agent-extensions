@@ -1,6 +1,8 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import {
+	decodePrintableKey,
 	Input,
+	isKeyRelease,
 	matchesKey,
 	truncateToWidth,
 	visibleWidth,
@@ -140,6 +142,9 @@ export class Picker<T> implements Component, Focusable {
 	private busy = false;
 	private listTop = 0;
 	private listRows = 0;
+	private listWidth = 0;
+	private previewMode: "none" | "side" | "stacked" = "none";
+	private bodyHeightOverride: number | undefined;
 	private _focused = false;
 
 	private readonly options: PickerOptions<T>;
@@ -298,12 +303,14 @@ export class Picker<T> implements Component, Focusable {
 	}
 
 	handleInput(data: string): void {
+		if (isKeyRelease(data)) return;
 		this.message = undefined;
 		const kb = this.options.keybindings;
 
 		if (this.filterChord && this.filterState) {
 			this.filterChord = false;
-			const digit = /^[1-9]$/u.test(data) ? Number(data) : 0;
+			const key = decodePrintableKey(data) ?? data;
+			const digit = /^[1-9]$/u.test(key) ? Number(key) : 0;
 			const chip = this.filterState.chips().find((candidate) => candidate.shortcut === digit);
 			if (chip) {
 				this.filterState.toggle(chip.group, chip.option);
@@ -358,11 +365,16 @@ export class Picker<T> implements Component, Focusable {
 
 	handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
 		if (event.type === "wheel" && event.wheelDelta) {
-			this.move(event.wheelDelta < 0 ? -1 : 1);
+			const overPreview =
+				(this.previewMode === "side" && event.x >= this.listWidth) ||
+				(this.previewMode === "stacked" && event.y > this.listTop + this.listRows);
+			if (overPreview) this.scrollPreview(event.wheelDelta < 0 ? -3 : 3);
+			else this.move(event.wheelDelta < 0 ? -1 : 1);
 			return { handled: true, render: true };
 		}
 		const row = event.y - this.listTop;
 		if (row < 0 || row >= this.listRows || event.button !== "left") return undefined;
+		if (this.previewMode === "side" && event.x >= this.listWidth) return undefined;
 		const target = this.scroll + row;
 		if (target >= this.result.ids.length) return { handled: true };
 		if (event.type === "press") {
@@ -410,19 +422,35 @@ export class Picker<T> implements Component, Focusable {
 		}));
 	}
 
+	/** Natural height when embedded in a fitting frame. Uses item count so typing never resizes. */
+	naturalHeight(): number {
+		return (
+			CHROME_ROWS - (this.options.embedded ? 1 : 0) + (this.filterState ? 1 : 0) + Math.max(1, this.index.size)
+		);
+	}
+
+	/** Height-aware rendering for host frames such as pi-dialog's Popup. */
+	renderBody(width: number, height: number): string[] {
+		this.bodyHeightOverride = height;
+		try {
+			return this.render(width);
+		} finally {
+			this.bodyHeightOverride = undefined;
+		}
+	}
+
 	/** Total rows for this frame. Fitting uses the item count, not the matches, so typing never resizes. */
 	private resolveHeight(): number {
-		const option = this.options.height;
 		const minimum = this.options.embedded ? 3 : MIN_HEIGHT;
+		if (this.bodyHeightOverride !== undefined) return Math.max(minimum, this.bodyHeightOverride);
+		const option = this.options.height;
 		if (typeof option === "function") return Math.max(minimum, option());
 		const rows = this.options.tui.terminal.rows;
 		const ratio = option?.max ?? 0.8;
 		const max = Math.max(MIN_HEIGHT, ratio <= 1 ? Math.floor(rows * ratio) : Math.floor(ratio));
 		if (!option?.fit) return max;
 		const min = Math.min(max, Math.max(MIN_HEIGHT, option.min ?? MIN_HEIGHT));
-		const content =
-			CHROME_ROWS - (this.options.embedded ? 1 : 0) + (this.filterState ? 1 : 0) + Math.max(1, this.index.size);
-		return Math.max(min, Math.min(max, content));
+		return Math.max(min, Math.min(max, this.naturalHeight()));
 	}
 
 	render(width: number): string[] {
@@ -462,6 +490,8 @@ export class Picker<T> implements Component, Focusable {
 		const sideBySide = previewText !== undefined && width >= SIDE_BY_SIDE_WIDTH;
 		const stacked = previewText !== undefined && !sideBySide && bodyHeight >= 12;
 		const listWidth = sideBySide ? Math.floor(width * 0.55) : width;
+		this.listWidth = listWidth;
+		this.previewMode = sideBySide ? "side" : stacked ? "stacked" : "none";
 		this.listRows = stacked ? Math.ceil(bodyHeight * 0.55) : bodyHeight;
 		this.listTop = lines.length;
 

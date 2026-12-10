@@ -265,8 +265,7 @@ test("regions track narrow layouts, wide characters, and clipped statuses", () =
 test("Alt+S focuses clickable statuses: arrows move, Enter opens, Esc and other keys leave", () => {
 	const theme = {
 		fg: (_t: string, text: string) => text,
-		bg: (_t: string, text: string) => text,
-		underline: (text: string) => text,
+		style: (text: string) => text,
 	};
 	const { render, statuses, altS, key, listening, notices, renders } = fixture(undefined, theme);
 	altS();
@@ -317,8 +316,7 @@ test("Alt+S focuses clickable statuses: arrows move, Enter opens, Esc and other 
 test("shutdown leaves navigation and withdraws regions", () => {
 	const theme = {
 		fg: (_t: string, text: string) => text,
-		bg: (_t: string, text: string) => text,
-		underline: (text: string) => text,
+		style: (text: string) => text,
 	};
 	const { render, statuses, altS, listening, shutdown, dispose } = fixture(undefined, theme);
 	statuses.set("bg-bash", "● 1 running");

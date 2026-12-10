@@ -271,4 +271,36 @@ test("showDocument resolves the chosen action and passes the overlay a wide cent
 		width: "90%",
 		minWidth: 30,
 	});
+	assert.deepEqual((f.state.overlay as { blocked: unknown }).blocked, {
+		kind: "question",
+		message: "Plan review: T",
+	});
+});
+
+test("dialogs report OSC 7501 blocked status, while loaders stay non-blocking", async () => {
+	const f = fakeContext();
+	const pendingConfirm = confirm(f.ctx, { title: "Delete files?", message: "Careful" });
+	assert.deepEqual((f.state.overlay as { blocked: unknown }).blocked, {
+		kind: "permission",
+		message: "Delete files?",
+	});
+	f.press(ESC);
+	await pendingConfirm;
+
+	const pendingSelect = select(f.ctx, {
+		title: "Approve deploy?",
+		blockedKind: "permission",
+		options: [{ value: "yes", label: "Yes" }],
+	});
+	assert.deepEqual((f.state.overlay as { blocked: unknown }).blocked, {
+		kind: "permission",
+		message: "Approve deploy?",
+	});
+	// Kitty CSI-u digit "1" selects option 1.
+	f.press("\x1b[49u");
+	assert.equal(await pendingSelect, "yes");
+
+	const outer = new AbortController();
+	await withLoader(f.ctx, "Loading", outer.signal, async () => "ok");
+	assert.equal((f.state.overlay as { blocked?: unknown }).blocked, undefined);
 });

@@ -9,6 +9,8 @@
 import { open } from "node:fs/promises";
 import type { KeybindingsManager, Theme } from "@earendil-works/pi-coding-agent";
 import {
+	decodePrintableKey,
+	isKeyRelease,
 	Key,
 	matchesKey,
 	truncateToWidth,
@@ -16,6 +18,8 @@ import {
 	wrapTextWithAnsi,
 	type Component,
 	type TUI,
+	type TuiMouseEvent,
+	type TuiMouseEventResult,
 } from "@earendil-works/pi-tui";
 import { cleanOutput, formatDuration, type Job } from "./jobs.ts";
 
@@ -233,7 +237,9 @@ export class LogView implements Component {
 	}
 
 	handleInput(data: string): void {
+		if (isKeyRelease(data)) return;
 		const { keybindings, tui } = this.options;
+		const key = decodePrintableKey(data) ?? data;
 		const scroll = (delta: number) => {
 			this.follow = false;
 			this.top = Math.max(0, this.top + delta);
@@ -241,20 +247,34 @@ export class LogView implements Component {
 		};
 		if (matchesKey(data, Key.ctrl("c"))) return this.options.onClose();
 		if (keybindings.matches(data, "tui.select.cancel") || matchesKey(data, Key.left)) return this.options.onBack();
-		if (keybindings.matches(data, "tui.select.up") || data === "k") return scroll(-1);
-		if (keybindings.matches(data, "tui.select.down") || data === "j") return scroll(1);
+		if (keybindings.matches(data, "tui.select.up") || matchesKey(data, "k") || key === "k") return scroll(-1);
+		if (keybindings.matches(data, "tui.select.down") || matchesKey(data, "j") || key === "j") return scroll(1);
 		if (keybindings.matches(data, "tui.select.pageUp")) return scroll(-this.pageSize());
 		if (keybindings.matches(data, "tui.select.pageDown") || matchesKey(data, Key.space))
 			return scroll(this.pageSize());
-		if (matchesKey(data, Key.home) || data === "g") {
+		if (matchesKey(data, Key.home) || matchesKey(data, "g") || key === "g") {
 			this.follow = false;
 			this.top = 0;
 			tui.requestRender();
 			return;
 		}
-		if (matchesKey(data, Key.end) || data === "G" || data === "f") {
-			this.follow = data === "f" ? !this.follow : true;
+		if (matchesKey(data, Key.end) || matchesKey(data, Key.shift("g")) || key === "G") {
+			this.follow = true;
+			tui.requestRender();
+			return;
+		}
+		if (matchesKey(data, "f") || key === "f") {
+			this.follow = !this.follow;
 			tui.requestRender();
 		}
+	}
+
+	handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
+		if (event.type === "wheel" && event.wheelDelta) {
+			this.follow = false;
+			this.top = Math.max(0, this.top + event.wheelDelta);
+			return { handled: true, render: true };
+		}
+		return undefined;
 	}
 }

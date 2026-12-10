@@ -119,6 +119,16 @@ test("view: follows the end, scrolls back, toggles follow, and goes back on Esc"
 			.map(plain)
 			.some((line) => line.trim() === "row 0"),
 	);
+	log.handleInput("\x1b[102u"); // Kitty CSI-u 'f' toggles follow on
+	assert.ok(
+		log
+			.render(80)
+			.map(plain)
+			.some((line) => line.trim() === "row 201"),
+	);
+	const wheel = log.handleMouse({ type: "wheel", wheelDelta: -3, x: 0, y: 0, width: 80, height: 12 } as never);
+	assert.deepEqual(wheel, { handled: true, render: true });
+	assert.match(log.render(80).map(plain).at(-1)!, /follow off/u);
 	log.handleInput("\x1b");
 	assert.equal(back(), 1);
 });

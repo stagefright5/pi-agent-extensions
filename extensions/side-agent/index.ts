@@ -15,6 +15,7 @@ import { singleLine, spread, tildePath } from "@stagefright5/pi-dialog";
 import {
 	isSideAgentForkEntry,
 	notifyIfActive,
+	registerStatusAction,
 	setThemedStatus,
 	type SideAgentForkData,
 } from "@stagefright5/pi-extension-utils";
@@ -171,6 +172,7 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 	let running = false;
 	let completedLeafId: string | null | undefined;
 	let operation: Promise<void> | undefined;
+	let detachStatusAction: (() => void) | undefined;
 
 	// Child-only state.
 	let token: string | undefined;
@@ -188,24 +190,26 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 		type: "string",
 	});
 
-	pi.registerMessageRenderer<ResultDetails>(RESULT_TYPE, (message, _options, theme) => {
+	pi.registerMessageRenderer<ResultDetails>(RESULT_TYPE, (message, options, theme) => {
 		const details = message.details;
 		const text = typeof details?.text === "string" ? details.text : messageText(message.content);
 		const markdown = new Markdown(text, 0, 0, getMarkdownTheme());
 		const component: Component = {
 			render(width) {
 				if (width <= 0) return [];
+				const pad = " ".repeat(Math.min(Math.max(0, options.outputPad), Math.max(0, width - 1)));
+				const inner = Math.max(1, width - pad.length);
 				const head =
 					theme.fg("accent", theme.bold("⑂ Side-agent result")) +
 					(details?.title ? `  ${theme.bold(singleLine(details.title))}` : "");
 				return [
-					spread(head, theme.fg("dim", details?.edited ? "edited before sending" : ""), width),
+					spread(head, theme.fg("dim", details?.edited ? "edited before sending" : ""), inner),
 					...(details?.childSessionFile
 						? [theme.fg("dim", tildePath(singleLine(details.childSessionFile)))]
 						: []),
-					theme.fg("borderMuted", "─".repeat(width)),
-					...markdown.render(width),
-				].map((line) => truncateToWidth(line, width, ""));
+					theme.fg("borderMuted", "─".repeat(inner)),
+					...markdown.render(inner),
+				].map((line) => pad + truncateToWidth(line, inner, ""));
 			},
 			invalidate: () => markdown.invalidate(),
 		};
@@ -238,14 +242,17 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 		if (sessionCtx) notifyIfActive(scope.signal, sessionCtx, message, type);
 	}
 
-	function setStatus(text: string | undefined): void {
+	function setStatus(text: string | undefined, action?: { label: string; activate(): void }): void {
 		try {
+			detachStatusAction?.();
+			detachStatusAction = undefined;
 			if (sessionCtx?.mode !== "tui") return;
 			setThemedStatus(
 				sessionCtx.ui,
 				STATUS_ID,
 				text === undefined ? undefined : (theme) => theme.fg("accent", "⑂ ") + theme.fg("muted", text),
 			);
+			if (text !== undefined && action) detachStatusAction = registerStatusAction(STATUS_ID, action);
 		} catch {
 			// Status is best-effort; the context may already be retired.
 		}
@@ -351,7 +358,12 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 			sessionCtx.shutdown();
 		});
 		const topic = singleLine(fork.title.replace(/^Side:\s*/, ""));
-		setStatus(`side agent · ${topic.length > 32 ? `${topic.slice(0, 31)}…` : topic}`);
+		setStatus(`side agent · ${topic.length > 32 ? `${topic.slice(0, 31)}…` : topic}`, {
+			label: "parent",
+			activate: () => {
+				if (sessionCtx) void exclusive(sessionCtx, () => focusParent(sessionCtx!));
+			},
+		});
 		if (managed) {
 			ctx.ui.notify(
 				"Side agent: an independent copy of the main conversation. It shares this workspace and its files with the main agent. Use /side send to return a result, /side parent to switch back.",
@@ -481,7 +493,19 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 			...(pane ? ["side open"] : []),
 			...(pending.length ? [`${pending.length} result${pending.length === 1 ? "" : "s"}`] : []),
 		];
-		setStatus(parts.length ? parts.join(" · ") : undefined);
+		setStatus(
+			parts.length ? parts.join(" · ") : undefined,
+			parts.length
+				? {
+						label: pending.length ? "inbox" : "side",
+						activate: () => {
+							if (!sessionCtx) return;
+							const current = sessionCtx;
+							void exclusive(current, () => (pending.length ? inbox(current) : openDefault(current)));
+						},
+					}
+				: undefined,
+		);
 		deliverAccepted(ctx);
 	}
 
@@ -574,7 +598,7 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 		return { link, exists, live };
 	}
 
-	function exclusive(ctx: ExtensionCommandContext, work: () => Promise<void>): Promise<void> {
+	function exclusive(ctx: ExtensionContext, work: () => Promise<void>): Promise<void> {
 		if (operation) {
 			ctx.ui.notify("Another side-agent operation is in progress.", "warning");
 			return Promise.resolve();
@@ -619,7 +643,7 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 	}
 
 	/** Fork from the completed boundary and launch. The capture is synchronous and comes first. */
-	async function createFork(ctx: ExtensionCommandContext): Promise<void> {
+	async function createFork(ctx: ExtensionContext): Promise<void> {
 		if (!requireRexEnvironment(ctx)) return;
 		const base = currentExpectationBase(ctx);
 		const captured = captureFork(ctx.sessionManager, {
@@ -668,7 +692,7 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 		await launch(ctx, record, parentPane, { mode: "fork", ...base }, config);
 	}
 
-	async function reopen(ctx: ExtensionCommandContext, child: ChildRecord): Promise<void> {
+	async function reopen(ctx: ExtensionContext, child: ChildRecord): Promise<void> {
 		if (!requireRexEnvironment(ctx)) return;
 		const { config, blockers } = currentLaunchConfig(ctx);
 		if (blockers.length) {
@@ -695,7 +719,7 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 	}
 
 	async function launch(
-		ctx: ExtensionCommandContext,
+		ctx: ExtensionContext,
 		child: ChildRecord,
 		parentPane: RexPane,
 		expectation: LaunchExpectation,
@@ -856,7 +880,7 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 		);
 	}
 
-	async function openDefault(ctx: ExtensionCommandContext): Promise<void> {
+	async function openDefault(ctx: ExtensionContext): Promise<void> {
 		const children = store.listChildren(sessionId);
 		if (!children.length) return createFork(ctx);
 		if (!requireRexEnvironment(ctx)) return;
@@ -965,7 +989,7 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 		ctx.ui.notify("Side pane closed. Its conversation is saved; /side or /side list reopens it.", "info");
 	}
 
-	async function inbox(ctx: ExtensionCommandContext): Promise<void> {
+	async function inbox(ctx: ExtensionContext): Promise<void> {
 		for (let first = true; ; first = false) {
 			const pending = pendingResults();
 			if (!pending.length) {
@@ -1020,7 +1044,7 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 
 	// Child commands ----------------------------------------------------------------------------
 
-	async function focusParent(ctx: ExtensionCommandContext): Promise<void> {
+	async function focusParent(ctx: ExtensionContext): Promise<void> {
 		const pane = liveRecord?.parentPane;
 		const pid = liveRecord?.parentPid;
 		if (!pane || !pid) {
@@ -1054,6 +1078,13 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 				{ text: Type.String({ minLength: 1, description: "The exact message or result to send." }) },
 				{ additionalProperties: false },
 			),
+			outputSchema: Type.Object({
+				message_id: Type.String(),
+				parent_session_id: Type.String(),
+			}),
+			constrainedSampling: { type: "json_schema", strict: "prefer" },
+			annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+			executionMode: "sequential",
 			async execute(_toolCallId, params, abortSignal, _onUpdate, ctx) {
 				if (abortSignal?.aborted) throw new Error("Send cancelled; nothing was sent.");
 				const message = enqueueResult(ctx, params.text, signal, {
@@ -1063,6 +1094,10 @@ export function createSideAgent(pi: ExtensionAPI, options: SideAgentOptions = {}
 				return {
 					content: [{ type: "text", text: SENT_NOTICE }],
 					details: { messageId: message.messageId, parentSessionId: message.parentSessionId },
+					structuredContent: {
+						message_id: message.messageId,
+						parent_session_id: message.parentSessionId,
+					},
 				};
 			},
 		});

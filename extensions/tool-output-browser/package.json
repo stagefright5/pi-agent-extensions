@@ -1,6 +1,6 @@
 {
   "name": "@stagefright5/pi-tool-output-browser",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Browse complete stored tool results without expanding every pi transcript row",
   "type": "module",
   "keywords": [
@@ -18,6 +18,7 @@
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "catalog:",
     "@earendil-works/pi-tui": "catalog:",
+    "@stagefright5/pi-dialog": "workspace:*",
     "@stagefright5/pi-picker": "workspace:*"
   },
   "pi": {

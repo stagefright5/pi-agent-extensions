@@ -11,12 +11,6 @@ import { registerTerminalSurfaces } from "./terminal-surfaces.ts";
 
 export default function obsidianUi(pi: ExtensionAPI): void {
 	registerTerminalSurfaces(pi);
-	if (typeof pi.registerToolRenderer !== "function") {
-		pi.on("session_start", (_event, ctx) => {
-			if (ctx.mode === "tui") ctx.ui.notify("Obsidian UI tool styling requires pi 1.0.1+.", "warning");
-		});
-		return;
-	}
 	// Factories only obtain native renderer identities; no tools are registered or executed.
 	const natives = new Map<string, NativeRendererIdentity>(
 		[

@@ -32,7 +32,7 @@ export function paletteFromTheme(theme: Theme): Palette {
 		selected: theme.getBgAnsi("selectedBg"),
 		fg: (token, text) => theme.fg(token, text),
 		bold: (text) => theme.bold(text),
-		match: (text) => theme.bg("searchMatchBg", theme.fg("searchMatchText", theme.bold(text))),
+		match: (text) => theme.style(text, { fg: "searchMatchText", bg: "searchMatchBg", bold: true }),
 	};
 }
 

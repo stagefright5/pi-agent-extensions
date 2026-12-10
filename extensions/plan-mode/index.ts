@@ -1,5 +1,5 @@
 import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { createUsageTracker, setThemedStatus } from "@stagefright5/pi-extension-utils";
+import { createUsageTracker, registerStatusAction, setThemedStatus } from "@stagefright5/pi-extension-utils";
 import { restorePlanState, STATE_TYPE } from "./state.ts";
 import { Key, stripTerminalSequences, Text, truncateToWidth } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
@@ -63,6 +63,8 @@ export default function planModeExtension(pi: ExtensionAPI): void {
 	let pendingReview = false;
 	let reviewToken: symbol | undefined;
 	let scope = new AbortController();
+	let sessionCtx: ExtensionContext | undefined;
+	let detachStatusAction: (() => void) | undefined;
 	let usage = createUsageTracker(pi, "plan-mode-summary");
 	let needsMigration = false;
 	const saves = new SerialTaskQueue();
@@ -130,6 +132,15 @@ export default function planModeExtension(pi: ExtensionAPI): void {
 						)
 				: undefined,
 		);
+		detachStatusAction?.();
+		detachStatusAction = active
+			? registerStatusAction("plan-mode", {
+					label: "review",
+					activate: () => {
+						if (sessionCtx) void reopen(sessionCtx);
+					},
+				})
+			: undefined;
 	}
 
 	function enterPlanMode(ctx: ExtensionContext): void {
@@ -163,7 +174,7 @@ export default function planModeExtension(pi: ExtensionAPI): void {
 		return absolute.startsWith(`${home}/`) ? `~/${absolute.slice(home.length + 1)}` : absolute;
 	}
 
-	pi.registerMessageRenderer(PLAN_RENDER_MESSAGE_TYPE, (message, _options, theme) => {
+	pi.registerMessageRenderer(PLAN_RENDER_MESSAGE_TYPE, (message, options, theme) => {
 		const details = Check(renderDetailsSchema, message.details) ? message.details : undefined;
 		return createPlanMessageComponent(
 			details?.plan ?? getMessageText(message.content),
@@ -171,6 +182,7 @@ export default function planModeExtension(pi: ExtensionAPI): void {
 			details?.iteration ?? 0,
 			details?.planPath ?? null,
 			theme,
+			options.outputPad,
 		);
 	});
 
@@ -253,7 +265,10 @@ export default function planModeExtension(pi: ExtensionAPI): void {
 							{ signal: requestSignal },
 						)
 						.result();
-					accounting.record(response.usage);
+					accounting.record(response.usage, {
+						provider: response.provider || model.provider,
+						model: response.model || model.id,
+					});
 					requestSignal.throwIfAborted();
 					if (response.stopReason === "error" || response.stopReason === "aborted")
 						throw new Error(response.errorMessage || response.stopReason);
@@ -487,19 +502,27 @@ export default function planModeExtension(pi: ExtensionAPI): void {
 				theme.fg("muted", plain(args.title || "Untitled", 60));
 			// Show progress while the model streams the plan argument.
 			const progress = context?.argsComplete === false ? planProgress(args.plan) : undefined;
-			return new Text(progress ? head + "\n" + theme.fg("dim", plain(progress, 100)) : head, 0, 0);
+			const line = progress ? head + "\n" + theme.fg("dim", plain(progress, 100)) : head;
+			if (context?.lastComponent instanceof Text) {
+				context.lastComponent.setText(line);
+				return context.lastComponent;
+			}
+			return new Text(line, 0, 0);
 		},
 		renderResult(result, options, theme, context) {
 			const text = getMessageText(result.content);
-			if (context.isError) return new Text(theme.fg("error", text || "Plan presentation failed."), 0, 0);
-			if (options.isPartial) return new Text(theme.fg("muted", "Saving plan…"), 0, 0);
-			if (Check(outputDetailsSchema, result.details))
-				return new Text(
-					theme.fg("muted", `▣ Plan ready for review (iteration ${result.details.iteration})`),
-					0,
-					0,
-				);
-			return new Text(text || "No plan presentation result available.", 0, 0);
+			const line = context.isError
+				? theme.fg("error", text || "Plan presentation failed.")
+				: options.isPartial
+					? theme.fg("muted", "Saving plan…")
+					: Check(outputDetailsSchema, result.details)
+						? theme.fg("muted", `▣ Plan ready for review (iteration ${result.details.iteration})`)
+						: text || "No plan presentation result available.";
+			if (context.lastComponent instanceof Text) {
+				context.lastComponent.setText(line);
+				return context.lastComponent;
+			}
+			return new Text(line, 0, 0);
 		},
 	});
 
@@ -641,6 +664,7 @@ export default function planModeExtension(pi: ExtensionAPI): void {
 		}),
 	}));
 	pi.on("session_start", (_event, ctx) => {
+		sessionCtx = ctx;
 		usage.close();
 		usage = createUsageTracker(pi, "plan-mode-summary");
 		restoreState(ctx);
@@ -648,6 +672,7 @@ export default function planModeExtension(pi: ExtensionAPI): void {
 		else updateUI(ctx);
 	});
 	pi.on("session_tree", (_event, ctx) => {
+		sessionCtx = ctx;
 		restoreState(ctx);
 		updateUI(ctx);
 	});
@@ -655,6 +680,9 @@ export default function planModeExtension(pi: ExtensionAPI): void {
 		scope.abort();
 		pendingReview = false;
 		reviewToken = undefined;
+		detachStatusAction?.();
+		detachStatusAction = undefined;
+		sessionCtx = undefined;
 		await Promise.all([saves.idle(), usage.drain()]);
 		if (ctx.mode === "tui") {
 			ctx.ui.setWorkingVisible(true);

@@ -5,6 +5,8 @@
  */
 import { copyToClipboard, getMarkdownTheme, type Theme } from "@earendil-works/pi-coding-agent";
 import {
+	decodePrintableKey,
+	isKeyRelease,
 	Key,
 	Markdown,
 	matchesKey,
@@ -15,11 +17,13 @@ import {
 	visibleWidth,
 	wrapTextWithAnsi,
 	type Component,
+	type ProgramStatus,
 	type TuiMouseEvent,
 	type TuiMouseEventResult,
 } from "@earendil-works/pi-tui";
 import { openPopup, type PopupUI } from "./open.ts";
 import type { PopupAction, PopupBody, PopupHeight, PopupKeys, PopupOptions, PopupTone } from "./popup.ts";
+import { singleLine } from "./text.ts";
 
 export interface DocumentViewHost {
 	theme(): Theme;
@@ -82,7 +86,7 @@ export class DocumentView implements PopupBody {
 	private readonly inner: DocumentContent;
 	private readonly scroll: ScrollView;
 	private readonly host: DocumentViewHost;
-	private lines: string[] = [];
+	private lines: readonly string[] = [];
 	private height = 1;
 	private width = 0;
 	private anchor?: Point;
@@ -165,15 +169,16 @@ export class DocumentView implements PopupBody {
 	}
 
 	handleInput(data: string): void {
-		if (this.disposed) return;
+		if (this.disposed || isKeyRelease(data)) return;
 		const kb = this.host.keybindings;
+		const key = decodePrintableKey(data) ?? data;
 		if (kb.matches(data, "tui.select.up") || matchesKey(data, "k")) this.scroll.scrollBy(-1);
 		else if (kb.matches(data, "tui.select.down") || matchesKey(data, "j")) this.scroll.scrollBy(1);
 		else if (kb.matches(data, "tui.select.pageUp")) this.scroll.scrollBy(-this.height);
 		else if (kb.matches(data, "tui.select.pageDown") || matchesKey(data, Key.space))
 			this.scroll.scrollBy(this.height);
 		else if (matchesKey(data, Key.home) || matchesKey(data, "g")) this.scroll.scrollToStart();
-		else if (matchesKey(data, Key.end) || matchesKey(data, "shift+g")) this.scroll.scrollToEnd();
+		else if (matchesKey(data, Key.end) || matchesKey(data, "shift+g") || key === "G") this.scroll.scrollToEnd();
 		else return;
 		this.host.requestRender();
 	}
@@ -256,10 +261,10 @@ export class DocumentView implements PopupBody {
 		const theme = this.host.theme();
 		return (
 			sliceByColumn(line, 0, from) +
-			theme.bg(
-				"selectedBg",
-				theme.fg("text", stripTerminalSequences(sliceByColumn(line, from, Math.max(0, to - from)))),
-			) +
+			theme.style(stripTerminalSequences(sliceByColumn(line, from, Math.max(0, to - from))), {
+				fg: "text",
+				bg: "selectedBg",
+			}) +
 			sliceByColumn(line, to, Math.max(0, visibleWidth(line) - to))
 		);
 	}
@@ -287,6 +292,8 @@ export interface DocumentOptions<A extends string = string> {
 	tone?: PopupTone;
 	icon?: string;
 	height?: PopupHeight;
+	/** OSC 7501 blocked program status kind; defaults to "question" when workflow actions are shown. */
+	blockedKind?: NonNullable<ProgramStatus["kind"]>;
 }
 
 const COPY = "\u0000copy" as const;
@@ -377,7 +384,18 @@ export async function showDocument<A extends string>(
 			);
 			return { body: built.view, options: built.options };
 		},
-		{ signal, overlay: { width: "90%" } },
+		{
+			signal,
+			overlay: { width: "90%" },
+			...(options.blockedKind || options.actions?.length
+				? {
+						blocked: {
+							kind: options.blockedKind ?? "question",
+							message: singleLine([options.kind, options.title].filter(Boolean).join(": ") || "Document"),
+						},
+					}
+				: {}),
+		},
 	);
 	return result ?? "cancel";
 }

@@ -23,15 +23,11 @@ import { open, rm } from "node:fs/promises";
 import { constants as osConstants, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { SHELL_COMMAND_ENV_VAR, type ShellConfig } from "@earendil-works/pi-coding-agent";
 
+export type { ShellConfig };
 export type JobState = "running" | "exited" | "killed" | "timed-out";
 export type JobChange = "state" | "output";
-
-export interface ShellConfig {
-	shell: string;
-	args: string[];
-	commandTransport?: "argv" | "stdin";
-}
 
 export interface StartOptions {
 	command: string;
@@ -190,11 +186,16 @@ export class Job {
 	spawn(options: StartOptions): void {
 		const { shell } = options;
 		const viaStdin = shell.commandTransport === "stdin";
+		const viaEnv = shell.commandTransport === "env";
+		const args = viaStdin || viaEnv ? shell.args : [...shell.args, options.command];
+		const env = viaEnv
+			? { ...(options.env ?? process.env), [SHELL_COMMAND_ENV_VAR]: options.command }
+			: options.env;
 		let child: ChildProcess;
 		try {
-			child = spawn(shell.shell, viaStdin ? shell.args : [...shell.args, options.command], {
+			child = spawn(shell.shell, args, {
 				cwd: options.cwd,
-				env: options.env,
+				env,
 				detached: process.platform !== "win32",
 				stdio: [viaStdin ? "pipe" : "ignore", "pipe", "pipe"],
 				windowsHide: true,

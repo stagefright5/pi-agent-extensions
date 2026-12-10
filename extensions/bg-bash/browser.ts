@@ -312,7 +312,7 @@ export class JobsBrowser implements PopupBody, Focusable {
 	}
 
 	handleMouse(event: TuiMouseEvent) {
-		return this.logView ? undefined : this.picker.handleMouse(event);
+		return this.logView ? this.logView.handleMouse(event) : this.picker.handleMouse(event);
 	}
 
 	render(width: number): string[] {

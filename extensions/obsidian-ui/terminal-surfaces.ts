@@ -6,7 +6,14 @@ import {
 	type ThemeBg,
 	type ThemeColor,
 } from "@earendil-works/pi-coding-agent";
-import type { TerminalColorMode, TerminalColors, TUI } from "@earendil-works/pi-tui";
+import {
+	colorToHex,
+	mixColors,
+	rgbColor,
+	type TerminalColorMode,
+	type TerminalColors,
+	type TUI,
+} from "@earendil-works/pi-tui";
 
 export const TERMINAL_NATIVE = "terminal-native";
 const WIDGET = "terminal-native-surfaces";
@@ -16,13 +23,14 @@ const template = JSON.parse(readFileSync(new URL("./themes/terminal-native.json"
 
 type RGB = NonNullable<TerminalColors["background"]>;
 const brightness = ({ r, g, b }: RGB) => (r * 0.2126 + g * 0.7152 + b * 0.0722) / 255;
-const hex = (rgb: RGB) => "#" + [rgb.r, rgb.g, rgb.b].map((channel) => channel.toString(16).padStart(2, "0")).join("");
+const WHITE = rgbColor(255, 255, 255);
+const BLACK = rgbColor(0, 0, 0);
 
 /** Lift dark surfaces toward white, lower light surfaces toward black, preserving the terminal's tint. */
 export function surfaceShade(background: RGB, amount: number, lighten: boolean): string {
-	const target = lighten ? 255 : 0;
-	const blend = (channel: number) => Math.round(channel + (target - channel) * amount);
-	return hex({ r: blend(background.r), g: blend(background.g), b: blend(background.b) });
+	return colorToHex(
+		mixColors(rgbColor(background.r, background.g, background.b), lighten ? WHITE : BLACK, amount, "srgb"),
+	);
 }
 
 /** Only panel backgrounds are synthesized; ANSI status/syntax colors remain terminal-owned. */

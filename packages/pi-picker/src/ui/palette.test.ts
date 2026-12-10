@@ -15,7 +15,7 @@ function checkTokens(active: typeof theme): void {
 	assert.equal(palette.panel, active.getBgAnsi("toolPendingBg"));
 	assert.equal(palette.selected, active.getBgAnsi("selectedBg"));
 	assert.equal(palette.fg("accent", "label"), active.fg("accent", "label"));
-	assert.equal(palette.match("hit"), active.bg("searchMatchBg", active.fg("searchMatchText", active.bold("hit"))));
+	assert.equal(palette.match("hit"), active.style("hit", { fg: "searchMatchText", bg: "searchMatchBg", bold: true }));
 }
 
 test("light and dark palettes retain semantic backgrounds in truecolor and indexed modes", () => {

@@ -28,7 +28,7 @@ initTheme("dark");
 const CODE = Array.from({ length: 20 }, (_, i) => `const v${i} = await tools.read({ path: "f${i}" });`).join("\n");
 const SUMMARY =
 	"Rewrites the editor chrome tests to expect the new mode and hint rows, then writes the file and greps for shell";
-const render = (component: { render(width: number): string[] }, width = 60) =>
+const render = (component: { render(width: number): readonly string[] }, width = 60) =>
 	component
 		.render(width)
 		.map((line) => plain(line).trimEnd())
@@ -60,7 +60,7 @@ function liveRow(store: SummaryStore) {
 	return {
 		ctx,
 		redraws: () => redraws,
-		lastCall: () => callSlot as { render(width: number): string[] },
+		lastCall: () => callSlot as { render(width: number): readonly string[] },
 		call(extra: Partial<typeof ctx> = {}) {
 			Object.assign(ctx, extra);
 			const c = renderers.renderCall!(ctx.args, theme, { ...ctx, lastComponent: callSlot } as never);

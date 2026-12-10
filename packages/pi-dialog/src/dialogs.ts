@@ -4,6 +4,7 @@
  */
 import { ExtensionEditorComponent, type ExtensionUIContext, type Theme } from "@earendil-works/pi-coding-agent";
 import {
+	decodePrintableKey,
 	Input,
 	Key,
 	Loader,
@@ -12,6 +13,7 @@ import {
 	truncateToWidth,
 	visibleWidth,
 	wrapTextWithAnsi,
+	type ProgramStatus,
 	type TuiMouseEvent,
 	type TuiMouseEventResult,
 } from "@earendil-works/pi-tui";
@@ -36,6 +38,8 @@ export interface DialogBaseOptions {
 	timeout?: number;
 	/** Overlay width in columns or a percentage. */
 	width?: number | `${number}%`;
+	/** OSC 7501 blocked program status kind while this dialog waits for user input. */
+	blockedKind?: NonNullable<ProgramStatus["kind"]>;
 }
 
 const tui = (ctx: DialogContext) => ctx.mode === undefined || ctx.mode === "tui";
@@ -106,6 +110,7 @@ export async function confirm(ctx: DialogContext, options: ConfirmOptions): Prom
 			signal: options.signal,
 			timeout: options.timeout,
 			overlay: overlay(options),
+			blocked: { kind: options.blockedKind ?? "permission", message: singleLine(options.title) },
 		},
 	);
 	return result === true;
@@ -143,6 +148,7 @@ export async function alert(ctx: DialogContext, options: AlertOptions): Promise<
 			signal: options.signal,
 			timeout: options.timeout,
 			overlay: overlay(options),
+			blocked: { kind: options.blockedKind ?? "question", message: singleLine(options.title) },
 		},
 	);
 }
@@ -287,11 +293,14 @@ export class SelectBody<T> implements PopupBody {
 		else if (this.keys.matches(data, "tui.select.pageDown")) this.move(Math.max(1, this.listRows - 1));
 		else if (matchesKey(data, Key.home)) this.move(-this.items.length);
 		else if (matchesKey(data, Key.end)) this.move(this.items.length);
-		else if (/^[1-9]$/.test(data)) {
-			const item = this.items[Number(data) - 1];
-			if (item && !item.disabled) {
-				this.selected = Number(data) - 1;
-				this.choose(item);
+		else {
+			const key = decodePrintableKey(data) ?? data;
+			if (/^[1-9]$/.test(key)) {
+				const item = this.items[Number(key) - 1];
+				if (item && !item.disabled) {
+					this.selected = Number(key) - 1;
+					this.choose(item);
+				}
 			}
 		}
 	}
@@ -360,6 +369,7 @@ export async function select<T>(ctx: DialogContext, options: SelectOptions<T>): 
 			signal: options.signal,
 			timeout: options.timeout,
 			overlay: overlay(options),
+			blocked: { kind: options.blockedKind ?? "question", message: singleLine(options.title) },
 		},
 	);
 }
@@ -470,6 +480,7 @@ export async function input(ctx: DialogContext, options: InputOptions): Promise<
 			signal: options.signal,
 			timeout: options.timeout,
 			overlay: overlay(options),
+			blocked: { kind: options.blockedKind ?? "question", message: singleLine(options.title) },
 		},
 	);
 }
@@ -530,6 +541,7 @@ export async function editor(ctx: DialogContext, options: EditorOptions): Promis
 			signal: options.signal,
 			timeout: options.timeout,
 			overlay: overlay(options, "80%"),
+			blocked: { kind: options.blockedKind ?? "question", message: singleLine(options.title) },
 		},
 	);
 }

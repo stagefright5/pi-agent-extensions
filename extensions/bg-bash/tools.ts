@@ -48,6 +48,9 @@ const bashOutputSchema = Type.Object({
 	output: Type.String({ description: "Combined stdout and stderr so far, possibly truncated" }),
 	truncated: Type.Boolean(),
 	full_output_path: Type.Optional(Type.String({ description: "Full output, when truncated" })),
+	full_output_error: Type.Optional(
+		Type.String({ description: "Why full output could not be saved, when it could not" }),
+	),
 	exit_code: Type.Optional(Type.Number({ description: "Absent while the command runs in the background" })),
 	wall_time_seconds: Type.Number(),
 	job_id: Type.Optional(Type.String({ description: "Background job id, when the command is still running" })),

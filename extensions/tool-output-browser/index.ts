@@ -6,6 +6,8 @@ import {
 	type Theme,
 } from "@earendil-works/pi-coding-agent";
 import {
+	decodePrintableKey,
+	isKeyRelease,
 	Key,
 	matchesKey,
 	truncateToWidth,
@@ -16,6 +18,7 @@ import {
 	type TuiMouseEvent,
 	type TuiMouseEventResult,
 } from "@earendil-works/pi-tui";
+import { openPopup } from "@stagefright5/pi-dialog";
 import { createPicker, type FilterGroup, type Picker } from "@stagefright5/pi-picker";
 
 import { browserFrame } from "./browser-layout.ts";
@@ -211,6 +214,8 @@ export class ToolOutputBrowser implements Component, Focusable {
 	private scrollOffset = 0;
 	private cachedDetail?: { recordId: string; view: DetailView; width: number; lines: string[] };
 	private _focused = false;
+	private bodyHeightOverride: number | undefined;
+	private readonly embedded: boolean;
 	private readonly keybindings: KeybindingsManager;
 
 	private readonly tui: TUI;
@@ -225,11 +230,13 @@ export class ToolOutputBrowser implements Component, Focusable {
 		initialQuery: string,
 		done: () => void,
 		copy: (text: string) => Promise<void> = copyToClipboard,
+		embedded = false,
 	) {
 		this.keybindings = keybindings;
 		this.tui = tui;
 		this.getTheme = getTheme;
 		this.done = done;
+		this.embedded = embedded;
 		const counts = new Map<string, number>();
 		for (const record of records) counts.set(record.toolName, (counts.get(record.toolName) ?? 0) + 1);
 		const tools = [...counts.entries()]
@@ -267,6 +274,7 @@ export class ToolOutputBrowser implements Component, Focusable {
 			multiSelect: true,
 			initialQuery: initialQuery.trim(),
 			emptyMessage: "No matching tool outputs",
+			embedded,
 			height: () => this.overlayHeight(),
 			actions: [
 				{
@@ -308,7 +316,32 @@ export class ToolOutputBrowser implements Component, Focusable {
 		this.cachedDetail = undefined;
 	}
 
+	/** Popup border text for the active view. */
+	heading(): { kind: string; title?: string; meta: string } {
+		if (this.mode === "detail") {
+			const record = this.filtered[this.selectedIndex];
+			if (record) {
+				return {
+					kind: `#${record.sequence}`,
+					title: record.toolName,
+					meta: `${record.isError ? "error" : "ok"} · ${this.detailView}`,
+				};
+			}
+		}
+		return { kind: "Tool output", meta: this.picker.countLabel };
+	}
+
+	renderBody(width: number, height: number): string[] {
+		this.bodyHeightOverride = height;
+		try {
+			return this.render(width);
+		} finally {
+			this.bodyHeightOverride = undefined;
+		}
+	}
+
 	handleInput(data: string): void {
+		if (isKeyRelease(data)) return;
 		if (matchesKey(data, Key.ctrl("c"))) {
 			this.done();
 			return;
@@ -319,7 +352,12 @@ export class ToolOutputBrowser implements Component, Focusable {
 	}
 
 	handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
-		return this.mode === "list" ? this.picker.handleMouse(event) : undefined;
+		if (this.mode === "list") return this.picker.handleMouse(event);
+		if (event.type === "wheel" && event.wheelDelta) {
+			this.scrollBy(event.wheelDelta);
+			return { handled: true, render: true };
+		}
+		return undefined;
 	}
 
 	render(width: number): string[] {
@@ -378,7 +416,8 @@ export class ToolOutputBrowser implements Component, Focusable {
 			this.tui.requestRender();
 			return;
 		}
-		if (matchesKey(data, Key.end) || data === "G") {
+		const key = decodePrintableKey(data) ?? data;
+		if (matchesKey(data, Key.end) || matchesKey(data, Key.shift("g")) || key === "G") {
 			this.scrollOffset = Number.MAX_SAFE_INTEGER;
 			this.tui.requestRender();
 			return;
@@ -404,7 +443,7 @@ export class ToolOutputBrowser implements Component, Focusable {
 		const { row, rule } = browserFrame(width, this.theme, record.isError);
 		const contentRow = (content: string) => row(` ${content}`);
 
-		lines.push(rule());
+		if (!this.embedded) lines.push(rule());
 		const status = record.isError ? this.theme.fg("error", "error") : this.theme.fg("success", "success");
 		lines.push(
 			row(` ${this.theme.fg("accent", this.theme.bold(`#${record.sequence} ${record.toolName}`))} · ${status}`),
@@ -416,7 +455,9 @@ export class ToolOutputBrowser implements Component, Focusable {
 		);
 
 		const tabs = DETAIL_VIEWS.map((view) =>
-			view === this.detailView ? this.theme.fg("accent", this.theme.underline(view)) : this.theme.fg("dim", view),
+			view === this.detailView
+				? this.theme.style(view, { fg: "accent", underline: true })
+				: this.theme.fg("dim", view),
 		).join("  ");
 		lines.push(row(` ${tabs}`));
 		lines.push(rule());
@@ -444,7 +485,7 @@ export class ToolOutputBrowser implements Component, Focusable {
 				` ${this.theme.fg("dim", width < 80 ? `${position} · tab view · ${back} back` : `${position} · ${scroll} scroll · tab view · n/p result · ${back} back · ctrl+c close`)}`,
 			),
 		);
-		lines.push(rule());
+		if (!this.embedded) lines.push(rule());
 		return lines;
 	}
 
@@ -481,10 +522,11 @@ export class ToolOutputBrowser implements Component, Focusable {
 	}
 
 	private detailPageSize(): number {
-		return Math.max(1, this.overlayHeight() - 8);
+		return Math.max(1, this.overlayHeight() - (this.embedded ? 6 : 8));
 	}
 
 	private overlayHeight(): number {
+		if (this.bodyHeightOverride !== undefined) return Math.max(4, this.bodyHeightOverride);
 		return Math.max(9, Math.floor(this.tui.terminal.rows * OVERLAY_HEIGHT_RATIO));
 	}
 
@@ -526,18 +568,29 @@ async function openToolOutputBrowser(ctx: ExtensionContext, initialQuery = ""): 
 		return;
 	}
 
-	await ctx.ui.custom<void>(
-		(tui, _theme, keybindings, done) =>
-			new ToolOutputBrowser(tui, () => ctx.ui.theme, keybindings, records, initialQuery, done),
-		{
-			overlay: true,
-			overlayOptions: {
-				anchor: "center",
-				width: "90%",
-				minWidth: 50,
-				maxHeight: "85%",
-			},
+	await openPopup<void>(
+		ctx,
+		(api) => {
+			const browser = new ToolOutputBrowser(
+				api.tui,
+				api.theme,
+				api.keybindings,
+				records,
+				initialQuery,
+				() => api.close(),
+				copyToClipboard,
+				true,
+			);
+			return {
+				body: browser,
+				options: {
+					kind: () => browser.heading().kind,
+					title: () => browser.heading().title,
+					meta: () => browser.heading().meta,
+				},
+			};
 		},
+		{ icon: "▤", padding: 1, height: { max: OVERLAY_HEIGHT_RATIO }, overlay: { width: "90%", minWidth: 50 } },
 	);
 }
 

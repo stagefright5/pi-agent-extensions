@@ -54,11 +54,15 @@ class JobMessageComponent implements Component {
 	private cache: { width: number; lines: string[] } | undefined;
 	private readonly details: JobMessageDetails;
 	private readonly expanded: boolean;
+	private readonly outputPad: number;
+	private readonly expandHint: string;
 	private readonly theme: Theme;
 
-	constructor(details: JobMessageDetails, expanded: boolean, theme: Theme) {
+	constructor(details: JobMessageDetails, expanded: boolean, outputPad: number, expandHint: string, theme: Theme) {
 		this.details = details;
 		this.expanded = expanded;
+		this.outputPad = outputPad;
+		this.expandHint = expandHint;
 		this.theme = theme;
 	}
 
@@ -67,19 +71,24 @@ class JobMessageComponent implements Component {
 	}
 
 	render(width: number): string[] {
+		if (width <= 0) return [];
 		if (this.cache?.width === width) return this.cache.lines;
 		const { theme, details } = this;
+		const pad = " ".repeat(Math.min(this.outputPad, Math.max(0, width - 1)));
+		const innerWidth = Math.max(1, width - pad.length);
 		const ok = succeeded(details);
 		const color = ok ? "success" : details.stoppedBy === "user" ? "warning" : "error";
+		const hint = !this.expanded && details.tail && this.expandHint ? ` (${this.expandHint})` : "";
 		const summary =
 			`${theme.fg(color, "○")} ${theme.fg("accent", details.id)} ` +
 			theme.fg("muted", `${outcome(details)} · ${formatDuration(details.durationMs)} · `) +
-			theme.fg("dim", details.command.replace(/\s+/gu, " "));
-		const lines = [truncateToWidth(summary, width, "…")];
+			theme.fg("dim", details.command.replace(/\s+/gu, " ")) +
+			hint;
+		const lines = [pad + truncateToWidth(summary, innerWidth, "…")];
 		if (this.expanded && details.tail) {
 			for (const line of details.tail.split("\n")) {
-				for (const row of wrapTextWithAnsi(line, Math.max(1, width - 2)))
-					lines.push(`  ${theme.fg("toolOutput", row)}`);
+				for (const row of wrapTextWithAnsi(line, Math.max(1, innerWidth - 2)))
+					lines.push(`${pad}  ${theme.fg("toolOutput", row)}`);
 			}
 		}
 		this.cache = { width, lines };
@@ -103,8 +112,16 @@ export default function backgroundBash(pi: ExtensionAPI): void {
 	pi.registerTool(createBashTool(options));
 	for (const tool of createJobTools(options)) pi.registerTool(tool);
 
-	pi.registerMessageRenderer<JobMessageDetails>(MESSAGE_TYPE, (message, { expanded }, theme) =>
-		message.details ? new JobMessageComponent(message.details, expanded, theme) : undefined,
+	pi.registerMessageRenderer<JobMessageDetails>(MESSAGE_TYPE, (message, options, theme) =>
+		message.details
+			? new JobMessageComponent(
+					message.details,
+					options.expanded,
+					options.outputPad,
+					options.keyHint("app.tools.expand", "to expand"),
+					theme,
+				)
+			: undefined,
 	);
 
 	/**

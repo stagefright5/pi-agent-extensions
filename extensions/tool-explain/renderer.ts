@@ -1,6 +1,6 @@
 import { highlightCode, type Theme, type ToolRenderers } from "@earendil-works/pi-coding-agent";
 import { Spacer, Text, type Component } from "@earendil-works/pi-tui";
-import { stripVTControlCharacters } from "node:util";
+import { replaceControlCharacters, stripTerminalSequences } from "@earendil-works/pi-tui";
 import { toolKey, type Summary, type SummaryStore } from "./explain.ts";
 
 type CallRenderer = NonNullable<ToolRenderers["renderCall"]>;
@@ -135,7 +135,7 @@ export function statusText(
 }
 
 function singleLine(text: string): string {
-	return stripVTControlCharacters(text).replace(/\s+/g, " ").trim();
+	return replaceControlCharacters(stripTerminalSequences(text)).replace(/\s+/g, " ").trim();
 }
 
 /** Prefer a command, path, URL, or query. Fall back to the first string argument. */
@@ -158,7 +158,7 @@ export function shortArgs(raw: unknown): string {
 
 /** Append bash's exit code to the first error line. */
 export function errorLine(raw: unknown): string {
-	const lines = (typeof raw === "string" ? stripVTControlCharacters(raw) : "")
+	const lines = (typeof raw === "string" ? stripTerminalSequences(raw) : "")
 		.split("\n")
 		.map((line) => line.trim())
 		.filter(Boolean);
@@ -223,7 +223,7 @@ class FailureLines implements Component {
 		this.expanded = expanded;
 	}
 	invalidate(): void {}
-	render(width: number): string[] {
+	render(width: number): readonly string[] {
 		const failures = this.state.failures ?? [];
 		return failures.length ? new Text(failureText(this.theme, failures, this.expanded), 0, 0).render(width) : [];
 	}

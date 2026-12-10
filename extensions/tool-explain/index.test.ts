@@ -28,6 +28,7 @@ function harness() {
 	const handlers = new Map<string, Handler>();
 	const commands = new Map<string, { handler: Handler }>();
 	const entries: { customType: string; data: any }[] = [];
+	const usages: any[] = [];
 	let resolver: ((name: string, next: () => unknown) => unknown) | undefined;
 	extension({
 		getSettings: () => effectiveSettings,
@@ -36,8 +37,9 @@ function harness() {
 		getAllTools: () => [{ name: "bash", description: "Execute shell commands" }],
 		registerToolRenderer: (r: typeof resolver) => void (resolver = r),
 		appendEntry: (customType: string, data: unknown) => void entries.push({ customType, data }),
+		appendUsage: (record: unknown) => void usages.push(record),
 	} as never);
-	return { handlers, entries, commands, resolver: resolver! };
+	return { handlers, entries, usages, commands, resolver: resolver! };
 }
 
 const haiku = { provider: "anthropic", id: "claude-haiku", input: ["text"], cost: { input: 1, output: 5 } };
@@ -152,7 +154,7 @@ test("summarizes each new script once with a cheap model and stores the result",
 });
 
 test("summary usage is recorded without blocking tools or changing their results", async () => {
-	const { handlers, entries } = harness();
+	const { handlers, usages } = harness();
 	const usage = {
 		input: 2,
 		output: 3,
@@ -165,18 +167,14 @@ test("summary usage is recorded without blocking tools or changing their results
 	handlers.get("session_start")!({}, c);
 	assert.equal(handlers.get("tool_call")!(call("usage-check"), c), undefined);
 	await settle();
-	const recorded = entries.filter((entry) => entry.customType === "extension-model-usage");
-	assert.deepEqual(
-		recorded.map((entry) => entry.data),
-		[{ source: "tool-explain", usage }],
-	);
+	assert.deepEqual(usages, [{ kind: "tool-explain", provider: "anthropic", model: "claude-haiku", usage }]);
 	handlers.get("tool_call")!(call("usage-check"), c);
 	await settle();
-	assert.equal(entries.filter((entry) => entry.customType === "extension-model-usage").length, 1);
+	assert.equal(usages.length, 1);
 });
 
 test("shutdown records usage returned by an aborted request, but never its summary", async () => {
-	const { handlers, entries } = harness();
+	const { handlers, entries, usages } = harness();
 	let finish!: (value: object) => void;
 	const c = ctx(
 		() =>
@@ -192,7 +190,8 @@ test("shutdown records usage returned by an aborted request, but never its summa
 	const usage = { cost: { total: 0.25 } };
 	finish({ stopReason: "aborted", content: [], usage });
 	await shutdown;
-	assert.deepEqual(entries, [{ customType: "extension-model-usage", data: { source: "tool-explain", usage } }]);
+	assert.deepEqual(entries, []);
+	assert.deepEqual(usages, [{ kind: "tool-explain", provider: "anthropic", model: "claude-haiku", usage }]);
 	assert.deepEqual(c.notices, []);
 });
 

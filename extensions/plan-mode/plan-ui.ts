@@ -70,20 +70,23 @@ export function createPlanMessageComponent(
 	iteration: number,
 	path: string | null,
 	theme: Theme,
+	outputPad = 0,
 ): Component {
 	const markdown = new Markdown(plan, 0, 0, getMarkdownTheme());
 	return {
 		render(width) {
 			if (width <= 0) return [];
+			const pad = " ".repeat(Math.min(Math.max(0, outputPad), Math.max(0, width - 1)));
+			const inner = Math.max(1, width - pad.length);
 			const heading =
 				theme.fg("accent", theme.bold("Plan")) + (title ? `  ${theme.bold(singleLine(title))}` : "");
 			return [
-				spread(heading, theme.fg("dim", `iteration ${iteration}`), width),
+				spread(heading, theme.fg("dim", `iteration ${iteration}`), inner),
 				...(path ? [theme.fg("dim", tildePath(singleLine(path)))] : []),
-				theme.fg("borderMuted", "─".repeat(width)),
+				theme.fg("borderMuted", "─".repeat(inner)),
 				"",
-				...markdown.render(width),
-			].map((line) => truncateToWidth(line, width, ""));
+				...markdown.render(inner),
+			].map((line) => pad + truncateToWidth(line, inner, ""));
 		},
 		invalidate: () => markdown.invalidate(),
 	};

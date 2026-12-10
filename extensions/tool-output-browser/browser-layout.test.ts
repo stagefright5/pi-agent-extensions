@@ -220,3 +220,39 @@ test("ranked search with highlights, filter chips, multi-select copy, and openin
 	browser.handleInput("\x1b");
 	assert.match(browser.render(120).map(plain)[0]!, /Tool output/u, "Esc returns to the list");
 });
+
+test("embedded detail mode supports wheel scroll, Kitty CSI-u G, and exact Popup body height", () => {
+	const browser = new ToolOutputBrowser(
+		tui,
+		() => theme,
+		new KeybindingsManager(),
+		[record],
+		"",
+		() => {},
+		undefined,
+		true,
+	);
+	assert.deepEqual(browser.heading(), { kind: "Tool output", meta: "1/1" });
+	assert.equal(browser.renderBody(100, 14).length, 14);
+	browser.handleInput("\r");
+	assert.deepEqual(browser.heading(), { kind: "#1", title: "read", meta: "ok · output" });
+	const initial = browser.renderBody(100, 14);
+	assert.equal(initial.length, 14);
+	const wheel = browser.handleMouse({
+		type: "wheel",
+		wheelDelta: 5,
+		x: 10,
+		y: 5,
+		screenX: 10,
+		screenY: 5,
+		width: 100,
+		height: 14,
+		shift: false,
+		alt: false,
+		ctrl: false,
+	});
+	assert.deepEqual(wheel, { handled: true, render: true });
+	assert.match(browser.renderBody(100, 14).map(plain).join("\n"), /6-\d+\/100/u);
+	browser.handleInput("\x1b[71;2u"); // Kitty CSI-u Shift+G
+	assert.match(browser.renderBody(100, 14).map(plain).join("\n"), /99 世界/u);
+});

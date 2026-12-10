@@ -1,8 +1,13 @@
-import { stripTerminalSequences, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import {
+	replaceControlCharacters,
+	stripTerminalSequences,
+	truncateToWidth,
+	visibleWidth,
+} from "@earendil-works/pi-tui";
 import { homedir } from "node:os";
 
-/** One display line: no escapes, newlines or tabs. */
-export const singleLine = (text: string): string => stripTerminalSequences(text).replace(/[\r\n\t]/g, " ");
+/** One display line: no escapes or control characters. */
+export const singleLine = (text: string): string => replaceControlCharacters(stripTerminalSequences(text));
 
 /** `/Users/me/x` → `~/x`. */
 export function tildePath(text: string): string {

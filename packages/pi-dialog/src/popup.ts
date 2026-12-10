@@ -9,8 +9,12 @@
  */
 import type { Theme, ThemeColor } from "@earendil-works/pi-coding-agent";
 import {
+	foregroundAnsi,
+	isKeyRelease,
 	Key,
 	matchesKey,
+	mixColors,
+	rgbColor,
 	truncateToWidth,
 	visibleWidth,
 	type Component,
@@ -92,7 +96,7 @@ export interface PopupHost {
 
 /** A popup body. Height-aware bodies implement `renderBody`; `naturalHeight` lets them fit. */
 export interface PopupBody extends Component {
-	renderBody?(width: number, height: number): string[];
+	renderBody?(width: number, height: number): readonly string[];
 	naturalHeight?(width: number): number;
 	focused?: boolean;
 	dispose?(): void;
@@ -125,20 +129,17 @@ const TONE: Record<PopupTone, ThemeColor> = {
 	warning: "warning",
 	danger: "error",
 };
-const TRUECOLOR = /\[(?:38|48);2;(\d+);(\d+);(\d+)m/u;
 /** Below these sizes the shadow, then the border, are dropped. */
 const SHADOW_MIN_WIDTH = 24;
 const SHADOW_MIN_HEIGHT = 8;
 const BORDER_MIN_WIDTH = 12;
 const BORDER_MIN_HEIGHT = 5;
 const FOOTER_MIN_HEIGHT = 4;
+const BLACK = rgbColor(0, 0, 0);
 
-/** Shadow glyph colour: the panel pushed toward black, or the theme's dim colour without truecolor. */
-function shadowAnsi(palette: Palette, theme: Theme): string {
-	const match = TRUECOLOR.exec(palette.panel);
-	if (!match) return theme.getFgAnsi("dim");
-	const [r, g, b] = [match[1], match[2], match[3]].map((value) => Math.round(Number(value) * 0.45));
-	return `\x1b[38;2;${r};${g};${b}m`;
+/** Shadow glyph colour: the panel's concrete colour pushed toward black, converted for the terminal's colour mode. */
+function shadowAnsi(theme: Theme): string {
+	return foregroundAnsi(mixColors(theme.colors.toolPendingBg, BLACK, 0.55, "srgb"), theme.getColorMode());
 }
 
 function fit(line: string, width: number): string {
@@ -237,7 +238,7 @@ export class Popup<V = string> implements Component, Focusable {
 		return Math.max(1, Math.min(rows, ratio <= 1 ? Math.floor(rows * ratio) : Math.floor(ratio)));
 	}
 
-	private computeLayout(width: number): { layout: PopupLayout; lines: string[] | undefined } {
+	private computeLayout(width: number): { layout: PopupLayout; lines: readonly string[] | undefined } {
 		const max = this.maxHeight();
 		const shadow = this.options.shadow !== false && width >= SHADOW_MIN_WIDTH && max >= SHADOW_MIN_HEIGHT;
 		const frameWidth = width - (shadow ? 1 : 0);
@@ -259,14 +260,15 @@ export class Popup<V = string> implements Component, Focusable {
 		const subtitleText = this.options.subtitle ? resolve(this.options.subtitle) : undefined;
 		const subtitleRows = subtitleText ? (available - fixed >= 10 ? 2 : available - fixed >= 6 ? 1 : 0) : 0;
 		let bodyHeight = Math.max(1, available - fixed - subtitleRows);
-		let lines: string[] | undefined;
+		let lines: readonly string[] | undefined;
 		const option = this.options.height;
 		if (option && typeof option !== "function" && option.fit) {
 			let natural: number;
 			if (this.body.renderBody) natural = this.body.naturalHeight?.(bodyWidth) ?? bodyHeight;
 			else {
-				lines = this.body.render(bodyWidth);
-				natural = lines.length;
+				const rendered = this.body.render(bodyWidth);
+				lines = rendered;
+				natural = rendered.length;
 			}
 			const min = Math.max(1, (option.min ?? 0) - fixed - subtitleRows - (shadow ? 1 : 0));
 			bodyHeight = Math.max(1, Math.min(bodyHeight, Math.max(min, natural)));
@@ -395,7 +397,7 @@ export class Popup<V = string> implements Component, Focusable {
 		}
 
 		if (layout.shadow) {
-			const shade = shadowAnsi(palette, theme);
+			const shade = shadowAnsi(theme);
 			for (let index = 0; index < out.length; index++)
 				out[index] = out[index] + "\x1b[0m" + (index === 0 ? " " : `${shade}▌\x1b[39m`);
 			out.push(" " + shade + "▀".repeat(Math.max(0, frameWidth - 1)) + "▘\x1b[39m");
@@ -499,7 +501,7 @@ export class Popup<V = string> implements Component, Focusable {
 	}
 
 	handleInput(data: string): void {
-		if (this.disposed) return;
+		if (this.disposed || isKeyRelease(data)) return;
 		if (this.options.focusActions) {
 			const left = this.leftActions();
 			if (left.length) {

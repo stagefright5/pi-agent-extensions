@@ -65,6 +65,9 @@ async function fixture() {
 	loaded.runtime.appendEntry = (type, data) => {
 		manager.appendCustomEntry(type, data);
 	};
+	loaded.runtime.appendUsage = (record) => {
+		manager.appendUsage(record.kind, record.provider, record.model, record.usage, record.note);
+	};
 	loaded.runtime.sendUserMessage = (content) => {
 		userMessages.push(content);
 	};
@@ -599,11 +602,12 @@ test("summary usage survives workflow cancellation and drains before session tea
 			await summary;
 			await shutdown;
 			await tick();
-			const entries = f.manager
-				.getEntries()
-				.filter((entry) => entry.type === "custom" && entry.customType === "extension-model-usage");
+			const entries = f.manager.getEntries().filter((entry) => entry.type === "usage");
 			assert.equal(entries.length, 1, reason);
-			assert.deepEqual(entries[0].type === "custom" && entries[0].data, { source: "plan-mode-summary", usage });
+			assert.equal(entries[0].kind, "plan-mode-summary");
+			assert.equal(entries[0].provider, "test");
+			assert.equal(entries[0].model, "summary");
+			assert.deepEqual(entries[0].usage, usage);
 			assert.equal(f.current, undefined, "no late summary view is opened");
 			assert.deepEqual(f.errors, []);
 		} finally {

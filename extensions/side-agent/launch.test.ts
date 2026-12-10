@@ -46,6 +46,8 @@ test("only supported options are reconstructed, with relative paths made absolut
 			"-n",
 			"name",
 			"-a",
+			"--agent-dir",
+			"./agent",
 			"--theme",
 			"t.json",
 			"hello world",
@@ -71,6 +73,8 @@ test("only supported options are reconstructed, with relative paths made absolut
 		"+codemode,-write",
 		"--no-extensions",
 		"--no-mcp",
+		"--agent-dir",
+		join(cwd, "agent"),
 		"--theme",
 		join(cwd, "t.json"),
 	]);
@@ -113,7 +117,7 @@ test("child command: explicit env layer, exact session path, trust decision and 
 	]);
 	assert.ok(command.includes("--no-approve") && !command.includes("--approve"));
 	assert.deepEqual(command.slice(-2), [`--${LAUNCH_FLAG}`, "tok"]);
-	assert.deepEqual(inheritEnv({ HOME: "/h", OPENAI_API_KEY: "x" }), {});
+	assert.deepEqual(inheritEnv({ HOME: "/h", OPENAI_API_KEY: "x", PI_TELEMETRY: "1" }), {});
 });
 
 test("the same Pi installation is reused, without debugger flags", () => {

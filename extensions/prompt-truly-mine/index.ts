@@ -10,7 +10,7 @@ import {
 	type Theme,
 } from "@earendil-works/pi-coding-agent";
 import {
-	decodeKittyPrintable,
+	decodePrintableKey,
 	CURSOR_MARKER,
 	renderFakeCursor,
 	stripTerminalSequences,
@@ -120,34 +120,13 @@ function cloneSnapshot(snapshot: Snapshot): Snapshot {
 	};
 }
 
-const MODIFY_OTHER_KEYS_PRINTABLE_REGEX = /^\[27;(\d+);(\d+)~$/;
-const SHIFT_MODIFIER = 1;
-const LOCK_MODIFIERS = 64 + 128;
-
-function decodeModifyOtherKeysPrintable(data: string): string | undefined {
-	if (!data.startsWith("\x1b")) return undefined;
-	const match = data.slice(1).match(MODIFY_OTHER_KEYS_PRINTABLE_REGEX);
-	if (!match) return undefined;
-
-	const modifier = Number.parseInt(match[1]!, 10) - 1;
-	const codepoint = Number.parseInt(match[2]!, 10);
-	if ((modifier & ~LOCK_MODIFIERS & ~SHIFT_MODIFIER) !== 0) return undefined;
-	if (!Number.isFinite(codepoint) || codepoint < 32 || codepoint === 127) return undefined;
-
-	try {
-		return String.fromCodePoint(codepoint);
-	} catch {
-		return undefined;
-	}
-}
-
 function decodePrintableInput(data: string): string | undefined {
 	if (!data.includes("\x1b") && [...data].length === 1) {
 		const codepoint = data.codePointAt(0);
 		if (codepoint !== undefined && codepoint >= 32 && codepoint !== 127) return data;
 	}
 
-	return decodeKittyPrintable(data) ?? decodeModifyOtherKeysPrintable(data);
+	return decodePrintableKey(data);
 }
 
 function getInlineCommands(pi: ExtensionAPI): InlineCommand[] {
@@ -509,7 +488,7 @@ export class UndoRedoEditor extends CustomEditor implements StatusLineHost {
 					prefix + (this.focused ? CURSOR_MARKER : "") + renderFakeCursor(" "),
 					this.renderBottomBorder(width, this.getLines().length - cursor.line - 1),
 				]
-			: super.render(width);
+			: [...super.render(width)];
 		const range = this.compactViewport ? undefined : this.selectionRange();
 		const visible = range ? getVisibleVisualRows(this) : undefined;
 		if (range && visible) {

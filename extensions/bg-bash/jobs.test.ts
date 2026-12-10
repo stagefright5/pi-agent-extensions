@@ -149,7 +149,7 @@ test("a slow command moves to the background, keeps logging, and is unread when 
 	const job = manager.get("j1")!;
 	assert.deepEqual(manager.counts(), { running: 1, unreadOk: 0, unreadFailed: 0 });
 	await job.exited();
-	await sleep(50);
+	await job.logClosed;
 	assert.equal(job.state, "exited");
 	assert.equal(job.exitCode, 0);
 	assert.equal(job.unread, true);
@@ -419,5 +419,25 @@ test("reload adopts a manager and jobs built by the previous module, so new beha
 		assert.equal(job.state, "killed");
 	} finally {
 		store[registry] = previous;
+	}
+});
+
+test("commandTransport env delivers the command via SHELL_COMMAND_ENV_VAR instead of argv", async () => {
+	const manager = new JobManager(mkdtempSync(join(tmpdir(), "bg-bash-env-")));
+	try {
+		const job = manager.start({
+			command: "echo env-transport-ok",
+			cwd: process.cwd(),
+			shell: {
+				shell: "/bin/bash",
+				args: ["-c", 'eval "$PI_BASH_COMMAND"'],
+				commandTransport: "env",
+			},
+		});
+		await job.exited();
+		assert.equal(job.exitCode, 0);
+		assert.equal(job.tailText(), "env-transport-ok\n");
+	} finally {
+		await manager.reset();
 	}
 });

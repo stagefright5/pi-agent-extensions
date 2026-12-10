@@ -13,6 +13,8 @@ import {
 	type ExtensionContext,
 	type FileEntry,
 } from "@earendil-works/pi-coding-agent";
+import { Key } from "@earendil-works/pi-tui";
+import { openPopup } from "@stagefright5/pi-dialog";
 import { createPicker, type FilterGroup, type PickerAction } from "@stagefright5/pi-picker";
 
 type PromptRecord = {
@@ -500,22 +502,32 @@ async function openPromptHistory(ctx: ExtensionContext, initialQuery?: string): 
 	}
 
 	let pickerTui: { requestRender(): void } | undefined;
-	const selected = await ctx.ui.custom<string | null>(
-		(tui, theme, keybindings, done) => {
-			pickerTui = tui;
-			return createPromptHistoryPicker({
-				tui,
-				theme: () => theme,
-				keybindings,
+	const selected = await openPopup<string | null>(
+		ctx,
+		(api) => {
+			pickerTui = api.tui;
+			const picker = createPromptHistoryPicker({
+				tui: api.tui,
+				theme: api.theme,
+				keybindings: api.keybindings,
 				prompts: index.prompts,
 				warnings: index.warnings,
 				initialQuery: initialQuery ?? originalDraft,
 				cwd: ctx.cwd,
 				sessionPath: ctx.sessionManager.getSessionFile() ?? "",
-				done,
+				embedded: true,
+				done: (value) => api.close(value),
 			});
+			return {
+				body: picker,
+				options: {
+					kind: "Prompt history",
+					title: "last 30 days",
+					meta: () => picker.countLabel,
+				},
+			};
 		},
-		{ overlay: true, overlayOptions: { anchor: "center", width: "90%", minWidth: 50, maxHeight: "85%" } },
+		{ icon: "⌕", padding: 1, height: { max: 0.85 }, overlay: { width: "90%", minWidth: 50 } },
 	);
 
 	if (selected !== null && selected !== undefined) {
@@ -538,6 +550,7 @@ export interface PromptHistoryPickerOptions {
 	cwd: string;
 	sessionPath: string;
 	done: (value: string | null) => void;
+	embedded?: boolean;
 	now?: number;
 	copy?: (text: string) => Promise<void>;
 	delete?: (prompts: readonly PromptRecord[]) => Promise<void>;
@@ -637,6 +650,7 @@ export function createPromptHistoryPicker(options: PromptHistoryPickerOptions) {
 		boost: (prompt) => (prompt.timestamp - oldest) / span,
 		nextKeys: ["alt+r"],
 		emptyMessage: "No matching prompts",
+		embedded: options.embedded,
 		...(options.warnings > 0
 			? {
 					notice: {
@@ -706,7 +720,7 @@ export default function promptHistorySearchExtension(pi: ExtensionAPI): void {
 		return { action: "continue" as const };
 	});
 
-	pi.registerShortcut("alt+r", {
+	pi.registerShortcut(Key.alt("r"), {
 		description: "Reverse-search persisted user prompts",
 		handler: async (ctx) => openPromptHistory(ctx),
 	});

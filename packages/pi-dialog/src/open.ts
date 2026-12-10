@@ -1,5 +1,5 @@
 import type { ExtensionUIContext, KeybindingsManager, Theme } from "@earendil-works/pi-coding-agent";
-import type { OverlayOptions, TUI } from "@earendil-works/pi-tui";
+import type { OverlayOptions, ProgramStatus, TUI } from "@earendil-works/pi-tui";
 import { Popup, type PopupBody, type PopupOptions } from "./popup.ts";
 
 /** The part of an extension context a popup needs. */
@@ -35,6 +35,11 @@ export interface OpenPopupOptions<V = string> extends PopupOptions<V> {
 	timeout?: number;
 	/** Overlay placement; defaults to centred, 80% wide. Height is controlled by `height`. */
 	overlay?: OverlayOptions;
+	/** Report Pi as blocked on user input (OSC 7501 program status) while this popup is open. */
+	blocked?: {
+		kind: NonNullable<ProgramStatus["kind"]>;
+		message: string;
+	};
 }
 
 /**
@@ -47,7 +52,7 @@ export async function openPopup<T, V = string>(
 	build: (api: PopupContext<T, V>) => PopupBody | BuiltPopup<V>,
 	options: OpenPopupOptions<V> = {},
 ): Promise<T | undefined> {
-	const { signal, timeout, overlay, ...popupOptions } = options;
+	const { signal, timeout, overlay, blocked, ...popupOptions } = options;
 	if (signal?.aborted) return undefined;
 	return ctx.ui.custom<T | undefined>(
 		(tui, _theme, keybindings, done) => {
@@ -113,6 +118,7 @@ export async function openPopup<T, V = string>(
 		{
 			overlay: true,
 			overlayOptions: { anchor: "center", width: "80%", minWidth: 30, ...overlay },
+			...(blocked ? { blocked } : {}),
 		},
 	);
 }

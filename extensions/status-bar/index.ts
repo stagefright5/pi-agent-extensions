@@ -1,5 +1,12 @@
 import type { ExtensionAPI, ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
-import { isKeyRelease, Key, matchesKey, type TUI, type TuiMouseEvent } from "@earendil-works/pi-tui";
+import {
+	isKeyRelease,
+	Key,
+	matchesKey,
+	replaceControlCharacters,
+	type TUI,
+	type TuiMouseEvent,
+} from "@earendil-works/pi-tui";
 import { homedir } from "node:os";
 import { basename, isAbsolute, relative, resolve, sep } from "node:path";
 import { layoutStatusBarRegions, type StatusLayoutResult } from "./status-bar-format.ts";
@@ -28,6 +35,10 @@ function sanitizeStatusText(text: string): string {
 		.replace(/[\r\n\t]/g, " ")
 		.replace(/ +/g, " ")
 		.trim();
+}
+
+function sanitizePlainText(text: string): string {
+	return replaceControlCharacters(text).replace(/ +/g, " ").trim();
 }
 
 /** Keyboard focus on clickable footer statuses, active only between Alt+S and the next exit. */
@@ -117,7 +128,7 @@ class StatusNavigation {
 
 /** Focus marker: selection surface plus underline, then the action verb. */
 function focusedStatus(theme: Theme, text: string, label: string): string {
-	return theme.bg("selectedBg", theme.underline(text)) + theme.fg("dim", ` ⏎ ${label}`);
+	return theme.style(text, { bg: "selectedBg", underline: true }) + theme.fg("dim", ` ⏎ ${label}`);
 }
 
 export default function statusBarExtension(pi: ExtensionAPI): void {
@@ -173,9 +184,9 @@ export default function statusBarExtension(pi: ExtensionAPI): void {
 
 				function layoutLine(theme: Theme, width: number, extras?: readonly string[]): StatusLayoutResult {
 					const separator = theme.fg("borderMuted", " · ");
-					const branchLabel = branch ? separator + theme.fg("accent", sanitizeStatusText(branch)) : "";
-					const location = theme.fg("muted", sanitizeStatusText(cwd)) + branchLabel;
-					const shortLocation = theme.fg("muted", sanitizeStatusText(basename(cwd) || cwd)) + branchLabel;
+					const branchLabel = branch ? separator + theme.fg("accent", sanitizePlainText(branch)) : "";
+					const location = theme.fg("muted", sanitizePlainText(cwd)) + branchLabel;
+					const shortLocation = theme.fg("muted", sanitizePlainText(basename(cwd) || cwd)) + branchLabel;
 					const windowLabel = formatContextWindow(contextWindow);
 					const contextText =
 						usage?.percent == null ? `?/${windowLabel}` : `${usage.percent.toFixed(1)}%/${windowLabel}`;
@@ -208,7 +219,7 @@ export default function statusBarExtension(pi: ExtensionAPI): void {
 						statuses.push(action ? focusedStatus(theme, text, action.label) : text);
 						statusIds.push(id);
 					}
-					const modelName = ctx.model ? sanitizeStatusText(ctx.model.name) : "";
+					const modelName = ctx.model ? sanitizePlainText(ctx.model.name) : "";
 					const effort = theme.fg("dim", thinking) + (modelStatuses ? separator + modelStatuses : "");
 					const model = ctx.model
 						? theme.fg("dim", `${ctx.model.provider}/`) + theme.fg("muted", modelName) + separator + effort

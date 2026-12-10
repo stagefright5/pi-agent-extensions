@@ -1,7 +1,7 @@
 import { readJsonFile, writeJsonFile, getSetting } from "@stagefright5/pi-extension-utils";
 import { join } from "node:path";
 import { getAgentDir, getSettingsListTheme, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { Container, SettingsList, Spacer, Text } from "@earendil-works/pi-tui";
+import { SettingsList, Text, type TuiMouseEvent } from "@earendil-works/pi-tui";
 import { openPopup } from "@stagefright5/pi-dialog";
 import { parseModelRef, type ModelRef } from "./explain.ts";
 
@@ -72,20 +72,9 @@ export function registerPicker(pi: ExtensionAPI, agentDir: () => string = getAge
 			await openPopup<void>(
 				ctx,
 				(api) => {
-					const container = new Container();
-					container.addChild(
-						new Text(
-							api
-								.theme()
-								.fg(
-									"muted",
-									"Changes save immediately. Esc closes and reloads extensions.\nAll mode includes future tools; selected mode only includes enabled names.",
-								),
-							0,
-							0,
-						),
-					);
-					container.addChild(new Spacer(1));
+					const helpText =
+						"Changes save immediately. Esc closes and reloads extensions.\nAll mode includes future tools; selected mode only includes enabled names.";
+					let listTop = 0;
 					const visible = Math.max(
 						3,
 						Math.min(15, Math.floor(api.tui.terminal.rows * 0.8) - LIST_CHROME - POPUP_CHROME),
@@ -139,13 +128,24 @@ export function registerPicker(pi: ExtensionAPI, agentDir: () => string = getAge
 						() => api.close(),
 						{ enableSearch: true },
 					);
-					container.addChild(list);
 					return {
-						render: (width) => container.render(width),
-						invalidate: () => container.invalidate(),
+						render: (width) => {
+							const help = new Text(api.theme().fg("muted", helpText), 0, 0).render(width);
+							listTop = help.length + 1;
+							return [...help, "", ...list.render(width)];
+						},
+						invalidate: () => list.invalidate(),
 						handleInput: (data) => {
 							list.handleInput(data);
 							api.tui.requestRender();
+						},
+						handleMouse: (event: TuiMouseEvent) => {
+							if (event.y < listTop) return undefined;
+							return list.handleMouse({
+								...event,
+								y: event.y - listTop,
+								height: Math.max(0, event.height - listTop),
+							});
 						},
 					};
 				},

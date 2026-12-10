@@ -1,6 +1,12 @@
-import { keyHint, type Theme, type ToolRenderers } from "@earendil-works/pi-coding-agent";
-import { Text, truncateToWidth, visibleWidth, type Component } from "@earendil-works/pi-tui";
-import { stripVTControlCharacters } from "node:util";
+import type { Theme, ToolRenderers } from "@earendil-works/pi-coding-agent";
+import {
+	replaceControlCharacters,
+	stripTerminalSequences,
+	Text,
+	truncateToWidth,
+	visibleWidth,
+	type Component,
+} from "@earendil-works/pi-tui";
 import { isAbsolute, relative } from "node:path";
 
 type CallRenderer = NonNullable<ToolRenderers["renderCall"]>;
@@ -23,7 +29,9 @@ export function fitLabel(text: string, width: number): string {
 }
 
 export function singleLine(value: unknown): string {
-	return typeof value === "string" ? stripVTControlCharacters(value).replace(/\s+/gu, " ").trim() : "";
+	return typeof value === "string"
+		? replaceControlCharacters(stripTerminalSequences(value)).replace(/\s+/gu, " ").trim()
+		: "";
 }
 
 export function callSubject(name: string, raw: unknown, cwd: string): string {
@@ -77,10 +85,14 @@ function resultSummary(result: ToolResult): string {
 
 /** Retain warnings even when the native renderer hides a successful collapsed read. */
 export function resultNotices(result: ToolResult): string[] {
-	const details = result.details as { truncation?: { truncated?: boolean }; fullOutputPath?: unknown } | undefined;
+	const details = result.details as
+		| { truncation?: { truncated?: boolean }; fullOutputPath?: unknown; fullOutputError?: unknown }
+		| undefined;
 	const notices: string[] = [];
 	if (details?.truncation?.truncated) notices.push("Output truncated by tool");
 	if (typeof details?.fullOutputPath === "string") notices.push(`Full output: ${details.fullOutputPath}`);
+	if (typeof details?.fullOutputError === "string")
+		notices.push(`Could not save full output: ${details.fullOutputError}`);
 	// Tool warnings may carry the only continuation offset or recovery path.
 	for (const line of resultText(result).split("\n")) {
 		if (
@@ -120,7 +132,7 @@ class CallCard implements Component {
 	invalidate(): void {
 		this.expandedBody?.invalidate();
 	}
-	render(width: number): string[] {
+	render(width: number): readonly string[] {
 		if (width <= 0) return [];
 		if (this.expandedBody) return this.expandedBody.render(width);
 		const { theme, context, state } = this;
@@ -152,10 +164,12 @@ class ResultPreview implements Component {
 	private readonly notices: Text;
 	private readonly theme: Theme;
 	private readonly expanded: boolean;
+	private readonly expandHint: string;
 
-	constructor(text: string, notices: string[], theme: Theme, expanded: boolean) {
+	constructor(text: string, notices: string[], theme: Theme, expanded: boolean, expandHint: string) {
 		this.theme = theme;
 		this.expanded = expanded;
+		this.expandHint = expandHint;
 		this.body = new Text(
 			text
 				.split("\n")
@@ -176,12 +190,7 @@ class ResultPreview implements Component {
 		const limit = this.expanded ? all.length : 3;
 		const lines = all.slice(0, limit);
 		if (all.length > limit)
-			lines.push(
-				fitLabel(
-					this.theme.fg("dim", `${all.length - limit} more rows · `) + keyHint("app.tools.expand", "expand"),
-					width,
-				),
-			);
+			lines.push(fitLabel(this.theme.fg("dim", `${all.length - limit} more rows · `) + this.expandHint, width));
 		lines.push(...this.notices.render(width));
 		return lines;
 	}
@@ -233,7 +242,13 @@ export function compactRenderers(name: string, native?: ToolRenderers): ToolRend
 				});
 				slot.child = slot.delegate;
 			} else {
-				slot.child = new ResultPreview(resultText(result), resultNotices(result), theme, options.expanded);
+				slot.child = new ResultPreview(
+					resultText(result),
+					resultNotices(result),
+					theme,
+					options.expanded,
+					context.keyHint("app.tools.expand", "expand"),
+				);
 			}
 			return slot;
 		},

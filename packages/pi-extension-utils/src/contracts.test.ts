@@ -44,14 +44,19 @@ test("status contract shares actions and presentation without coupling ids", () 
 	assert.equal(statusLineChannel().modelStatuses?.has("sample"), false);
 });
 
-test("nested usage is stored durably, not in model context", () => {
-	const entries: unknown[] = [];
-	const pi = { appendEntry: (...args: unknown[]) => entries.push(args) };
+test("nested usage is stored through Pi's native appendUsage entry", () => {
+	const records: unknown[] = [];
+	const pi = { appendUsage: (record: unknown) => records.push(record) };
+	assert.equal(EXTENSION_USAGE_TYPE, "extension-model-usage");
 	recordExtensionUsage(pi as never, "summary", undefined);
-	assert.deepEqual(entries, []);
+	assert.deepEqual(records, []);
 	const usage = { cost: { total: 1 } };
-	recordExtensionUsage(pi as never, "summary", usage as never);
-	assert.deepEqual(entries, [[EXTENSION_USAGE_TYPE, { source: "summary", usage }]]);
+	recordExtensionUsage(pi as never, "summary", usage as never, {
+		provider: "anthropic",
+		model: "claude-haiku",
+		note: "diff",
+	});
+	assert.deepEqual(records, [{ kind: "summary", provider: "anthropic", model: "claude-haiku", usage, note: "diff" }]);
 });
 
 test("fork provenance markers are recognised only when complete", () => {

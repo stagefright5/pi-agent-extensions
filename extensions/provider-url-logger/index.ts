@@ -33,7 +33,7 @@ export default function (pi: ExtensionAPI) {
 	let recorded = false;
 	let session = new AbortController();
 	let warned = false;
-	// Pi 1.3 exposes no request identity on these hooks. This follows its serial agent loop,
+	// Pi exposes no request identity on these hooks. This follows its serial agent loop,
 	// not a complete HTTP/access log for overlapping requests or UI-owned model calls.
 	pi.on("before_provider_request", () => {
 		recorded = false;

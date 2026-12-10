@@ -1,7 +1,7 @@
-import type { NestedUsage } from "@stagefright5/pi-extension-utils";
+import type { NestedUsage, UsageModelRef } from "@stagefright5/pi-extension-utils";
 import { createHash } from "node:crypto";
-import { stripVTControlCharacters } from "node:util";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { replaceControlCharacters, stripTerminalSequences } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 
 export type ChatModel = NonNullable<ExtensionContext["model"]>;
@@ -70,9 +70,7 @@ export function pickModel(
 
 /** Terminal-safe single line. Leave wrapping to the renderer. */
 export function cleanLabel(raw: string): string {
-	return stripVTControlCharacters(raw)
-		.replace(/[\p{Cc}\s]+/gu, " ")
-		.trim();
+	return replaceControlCharacters(stripTerminalSequences(raw)).replace(/\s+/gu, " ").trim();
 }
 
 export async function summarize(
@@ -80,7 +78,7 @@ export async function summarize(
 	model: ChatModel,
 	input: string,
 	signal: AbortSignal,
-	onUsage?: (usage: NestedUsage | undefined) => void,
+	onUsage?: (usage: NestedUsage | undefined, modelRef?: UsageModelRef) => void,
 ) {
 	const clipped =
 		input.length > MAX_INPUT_CHARS
@@ -98,7 +96,10 @@ export async function summarize(
 			{ reasoning: "minimal", signal },
 		)
 		.result();
-	onUsage?.(message.usage);
+	onUsage?.(message.usage, {
+		provider: message.provider || model.provider,
+		model: message.model || model.id,
+	});
 	if (message.stopReason === "error" || message.stopReason === "aborted")
 		throw new Error(message.errorMessage ?? message.stopReason);
 	const call = message.content.find((block) => block.type === "toolCall" && block.name === LABEL_TOOL.name);
