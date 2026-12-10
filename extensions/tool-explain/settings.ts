@@ -3,10 +3,10 @@ import { join } from "node:path";
 import { getAgentDir, getSettingsListTheme, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { SettingsList, Text, type TuiMouseEvent } from "@earendil-works/pi-tui";
 import { openPopup } from "@stagefright5/pi-dialog";
-import { parseModelRef, type ModelRef } from "./explain.ts";
+import { parseModelRef, parseThinkingLevel, type ExplainThinkingLevel, type ModelRef } from "./explain.ts";
 
 export type Selection = { tools: "all" | string[]; excludeTools: string[] };
-export type ExplainSettings = Selection & { model?: ModelRef };
+export type ExplainSettings = Selection & { model?: ModelRef; thinkingLevel?: ExplainThinkingLevel };
 
 function object(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -23,8 +23,12 @@ export function loadSettings(dir = getAgentDir(), effective: object = {}): Expla
 		throw new Error('toolExplain.tools must be "all" or a list of tool names');
 	if (value.excludeTools !== undefined && !strings(value.excludeTools))
 		throw new Error("toolExplain.excludeTools must be a list of tool names");
+	const thinkingLevel = parseThinkingLevel(value.thinkingLevel);
+	if (value.thinkingLevel !== undefined && !thinkingLevel)
+		throw new Error("toolExplain.thinkingLevel must be one of off, minimal, low, medium, high, xhigh, max");
 	return {
 		model: parseModelRef(value.model),
+		...(thinkingLevel ? { thinkingLevel } : {}),
 		tools: (value.tools as Selection["tools"] | undefined) ?? "all",
 		excludeTools: (value.excludeTools as string[] | undefined) ?? [],
 	};

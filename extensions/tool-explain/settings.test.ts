@@ -35,6 +35,16 @@ test("effective legacy settings are read without rewriting Pi settings", (t) => 
 		tools: ["bash"],
 		excludeTools: [],
 	});
+	assert.deepEqual(
+		loadSettings(dir, { toolExplain: { model: "google-ai-ultra/gemini-4-hydrogen", thinkingLevel: "high" } }),
+		{
+			model: { provider: "google-ai-ultra", id: "gemini-4-hydrogen" },
+			thinkingLevel: "high",
+			tools: ["bash"],
+			excludeTools: [],
+		},
+	);
+	assert.throws(() => loadSettings(dir, { toolExplain: { thinkingLevel: "bogus" } }));
 	assert.deepEqual(loadSettings(dir, { codemodeExplain: { model: "legacy/model" } }).model, {
 		provider: "legacy",
 		id: "model",

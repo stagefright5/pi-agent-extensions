@@ -105,7 +105,14 @@ export default function toolExplain(pi: ExtensionAPI): void {
 						return;
 					}
 					modelName = `${model.provider}/${model.id}`;
-					return summarize(ctx.modelRegistry, model, input, requestSignal, accounting.record);
+					return summarize(
+						ctx.modelRegistry,
+						model,
+						input,
+						requestSignal,
+						accounting.record,
+						settings.thinkingLevel,
+					);
 				})(),
 			)
 			.then((summary) => {

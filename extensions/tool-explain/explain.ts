@@ -7,6 +7,8 @@ import { Type } from "typebox";
 export type ChatModel = NonNullable<ExtensionContext["model"]>;
 type Registry = Pick<ExtensionContext["modelRegistry"], "streamSimple">;
 export type ModelRef = { provider: string; id: string };
+export const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+export type ExplainThinkingLevel = (typeof THINKING_LEVELS)[number];
 export type Summary = { status: "pending" } | { status: "done"; text: string } | { status: "failed" };
 
 export const ENTRY_TYPE = "tool-explain";
@@ -49,6 +51,12 @@ export function parseModelRef(value: unknown): ModelRef | undefined {
 	return { provider: value.slice(0, slash), id: value.slice(slash + 1) };
 }
 
+export function parseThinkingLevel(value: unknown): ExplainThinkingLevel | undefined {
+	return typeof value === "string" && (THINKING_LEVELS as readonly string[]).includes(value)
+		? (value as ExplainThinkingLevel)
+		: undefined;
+}
+
 /**
  * Use the configured model if available. Without one, choose the cheapest text model
  * from the session's provider, or fall back to the session model.
@@ -79,6 +87,7 @@ export async function summarize(
 	input: string,
 	signal: AbortSignal,
 	onUsage?: (usage: NestedUsage | undefined, modelRef?: UsageModelRef) => void,
+	thinkingLevel: ExplainThinkingLevel = "minimal",
 ) {
 	const clipped =
 		input.length > MAX_INPUT_CHARS
@@ -93,7 +102,7 @@ export async function summarize(
 				tools: [LABEL_TOOL],
 			},
 			// Without reasoning, some models write their scratch work into the reply. Clamped per model.
-			{ reasoning: "minimal", signal },
+			thinkingLevel === "off" ? { signal } : { reasoning: thinkingLevel, signal },
 		)
 		.result();
 	onUsage?.(message.usage, {
