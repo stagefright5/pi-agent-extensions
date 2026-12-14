@@ -1,6 +1,6 @@
 ---
 name: ask
-description: invoked when the user is not sure about the specifics and want the agent to explore and decide on ambiguous and non-obvious decisions and reach synergy
+description: invoked when the user is not sure about the specifics and want the agent to explore and decide together on ambiguous and non-obvious decisions and reach synergy
 ---
 
 For any of the following ask the user:
