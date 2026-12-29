@@ -7,6 +7,7 @@ description: Cut AI tells from any writing.
 
 Edit text to remove AI patterns. Scan for the patterns below, then rewrite. Preserve meaning and match the intended tone.
 
+- No in-session speak because the output should be readable outside this agent session context.
 - No trailing "-ing" phrases that add no fact ("highlighting...", "ensuring...").
 - No vague attributions ("experts believe"). Name the source or delete.
 - No AI vocabulary: additionally, crucial, delve, enhance, foster, landscape, pivotal, showcase, testament, underscore, vibrant.
