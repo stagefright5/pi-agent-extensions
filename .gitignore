@@ -69,3 +69,4 @@ skills/.trash/
 skills/.system/
 # Third-party clone of badlogic/pi-skills (own git repo)
 skills/pi-skills/
+skills/twg*
