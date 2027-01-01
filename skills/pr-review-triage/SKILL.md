@@ -1,24 +1,27 @@
 ---
 name: pr-review-triage
-description: "Triage pull request comments without repeat review rounds. Cluster related comments by root cause, choose to delete unneeded code, apply one root fix, or push back with evidence, and batch verified edits into one push. Use when addressing review feedback on an open pull request."
+description: "Triage pull request comments and failing checks to land the pull request's stated goal with minimal code and without repeat review rounds. Use when addressing review feedback on an open pull request."
 argument-hint: "[pull request number | pull request URL]"
 ---
 
 # Triage pull request comments
 
-Read the pull request description, every open review thread across all pages, including existing replies, and every failing check first. Group related comments across files by root cause before editing, then assign one verdict to each cluster.
+Land the pull request's stated goal with minimal code. Pass deterministic checks such as lint, typecheck, build, and tests. Treat AI review comments as unverified claims and weigh each fix against the pull request's goal.
 
-## Verdicts
+Read the pull request description, the cumulative branch diff against the base branch, every open review thread across all pages including existing replies, and every failing check. Group related comments by root cause before deciding.
 
-1. **Delete unneeded code.** Check the pull request description, cumulative branch diff, and real callers. If this pull request added the flagged wrapper, policy, import, or configuration option without a clear need, or if an optional helper keeps drawing edge-case comments across rounds, delete or simplify it instead of patching it.
-2. **Apply one root fix.** Fix real bugs, regressions against base branch parity, security defects, and inaccurate documentation at one source of truth, even when the root cause sits in pre-existing code on this change's path. Reject narrow workarounds, extra state machines, or guards that cause follow-up comments.
-3. **Push back with evidence.** Verify the claimed failure path against current `HEAD` and treat bot severity labels as unverified claims, not orders. Leave code unchanged if the comment flags unrelated pre-existing debt outside this pull request's scope, contradicts the architecture, cannot happen with current wiring, adds complexity with no product benefit, or breaks another caller, lifecycle hook, or isolation boundary.
-4. **Already handled or stale.** Verify comments targeting deleted or older code against current `HEAD`. Leave code unchanged and reply with the resolving commit hash or current `file:line` showing why the comment no longer applies.
+## Deciding what to do
 
-## Guardrails
+A valid edge case alone is not a reason to edit code. Weigh the bug's likelihood and impact against the added complexity, diff size, and risk of follow-up findings.
 
-- Batch every accepted fix into one commit and one push. Pushing per comment triggers review bots again and wastes rounds.
-- Before pushing, run targeted checks covering touched code and its callers or module wiring, inspect the cumulative branch diff against the base branch for scope growth or regressions, and stage explicit paths. If you use an independent fresh-context reviewer, restrict it to regressions, broken callers, and unintended diff bloat rather than style nits or speculative guards.
-- Show the triage table to the user before pushing or posting public replies when deleting a pull request feature, editing a pre-existing source of truth that affects other callers, or pushing back on a human reviewer.
-- Stop after three automated fix rounds on the same pull request, when a round adds only minor or style bot comments, or when a reviewer disputes product scope or public interface design. Report the open comments and tradeoffs to the user.
-- Reply on every triaged thread after pushing, or without pushing when no code changes are needed. Cite the pushed short commit hash and change for fixes or deletions, or cite the resolving commit or exact `file:line` paths for pushbacks and stale threads.
+- **Delete or simplify.** Remove or simplify wrappers, options, or defensive code added on this branch instead of patching them. Apply this first when a comment targets code added in an earlier review round.
+- **Fix at the root.** Fix bugs, regressions, security defects, broken contracts, and wrong documentation inside this pull request's scope at one source of truth when the risk justifies the change.
+- **Defer.** Leave code unchanged for low-likelihood edge cases or pre-existing debt when a fix expands scope or complexity beyond this pull request. Explain the tradeoff in the reply and offer a follow-up ticket.
+- **Push back.** Leave code unchanged when a claim fails against current `HEAD`, cannot happen on current call paths, contradicts the architecture, breaks a caller, or adds complexity with no product benefit. Verify bot severity labels against code instead of treating them as orders.
+- **Already handled or stale.** Leave code unchanged and cite the resolving commit or current `file:line`.
+
+## Staying out of loops
+
+- **One push per pass.** Batch accepted edits into one commit and one push. Verify touched code and its callers before pushing. Reply on every triaged thread with the pushed commit hash for edits, or with the commit, `file:line`, and tradeoff for unchanged code. Wait for in-progress checks and reviews to finish before triaging or reporting the result, then stop. Do not start another edit-and-push round on AI review comments without asking the user.
+- **Check in before costly edits.** Show the proposed verdicts and tradeoffs to the user before editing on any follow-up round for the same pull request, or when accepted fixes expand scope, schema, or diff size relative to the pull request's goal. Check in before deleting a pull request feature, changing a shared pre-existing source of truth, or pushing back on a human reviewer.
+- **Review the cumulative diff before pushing.** Compare the full branch diff against the base branch and the pull request's goal. Remove speculative guards, duplicated test setup, re-indentation, and redundant unmerged migrations before committing. Stage explicit file paths.
